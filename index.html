@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>武汉热门板块房价地图 · 40大板块近1年成交数据看板</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.css'" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-logo">汉</div>
+      <div class="brand-title">
+        <h1>
+          武汉房价板块地图
+          <span class="brand-badge">40 板块</span>
+        </h1>
+        <div class="brand-subtitle">近 1 年二手/新房成交量、均价（万/㎡）与涨跌幅地理分布</div>
+      </div>
+    </div>
+
+    <div class="header-kpis" id="headerKpis">
+      <div class="kpi-pill">
+        <span class="label">当前板块</span>
+        <span class="value" id="kpiCount">40<span class="unit">个</span></span>
+      </div>
+      <div class="kpi-pill">
+        <span class="label">总成交量</span>
+        <span class="value" id="kpiVolume">48,295<span class="unit">套</span></span>
+      </div>
+      <div class="kpi-pill">
+        <span class="label">加权均价</span>
+        <span class="value" id="kpiAvgPrice">0.92<span class="unit">万/㎡</span></span>
+      </div>
+      <div class="kpi-pill">
+        <span class="label">均涨跌幅</span>
+        <span class="value down" id="kpiAvgChange">-3.4%</span>
+      </div>
+      <div class="kpi-pill">
+        <span class="label">上涨/下跌</span>
+        <span class="value" id="kpiUpDown">10 / 29</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn" id="btnResetView" title="回到武汉全城视角">🎯 全城复位</button>
+      <button class="btn btn-primary" id="btnExportCsv" title="导出完整40个板块数据CSV">⬇ 导出 CSV</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-main">
+    <!-- Left Map Stage -->
+    <section class="map-stage">
+      <div id="map" class="basemap-gray"></div>
+
+      <!-- Floating Top Toolbar -->
+      <div class="map-toolbar">
+        <!-- Metric Mode Switcher -->
+        <div class="control-card" role="group" aria-label="着色指标">
+          <button class="seg-btn active" data-mode="price">💰 成交均价</button>
+          <button class="seg-btn" data-mode="change">📈 涨跌幅</button>
+          <button class="seg-btn" data-mode="volume">🔥 成交热度</button>
+        </div>
+
+        <!-- Basemap Switcher -->
+        <div class="control-card" role="group" aria-label="底图切换">
+          <button class="seg-btn active" data-basemap="gray">极简灰</button>
+          <button class="seg-btn" data-basemap="std">高德标准</button>
+          <button class="seg-btn" data-basemap="sat">卫星影像</button>
+          <button class="seg-btn" data-basemap="dark">暗夜</button>
+        </div>
+
+        <!-- Layer Toggles -->
+        <div class="control-card layer-toggles">
+          <label class="toggle-check">
+            <input type="checkbox" id="chkLabels" checked />
+            <span>板块标签</span>
+          </label>
+          <label class="toggle-check">
+            <input type="checkbox" id="chkDistricts" checked />
+            <span>行政区边界</span>
+          </label>
+          <label class="toggle-check">
+            <input type="checkbox" id="chkHalos" checked />
+            <span>成交气泡圈</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="map-legend" id="mapLegend">
+        <div class="legend-title">
+          <span id="legendTitle">近1年成交均价 (万/㎡)</span>
+          <span class="legend-subtitle" id="legendHint">颜色深浅代表单价高低</span>
+        </div>
+        <div class="legend-bar" id="legendBar"></div>
+        <div class="legend-ticks" id="legendTicks"></div>
+        <div class="legend-size-note">
+          <span>底圈面积 = 近1年成交量</span>
+          <span class="size-dots">
+            <span style="width:7px;height:7px;"></span>
+            <span style="width:11px;height:11px;"></span>
+            <span style="width:16px;height:16px;"></span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Quick Region Presets -->
+      <div class="map-quick-views">
+        <button class="quick-view-btn" data-view="all">全城 (40)</button>
+        <button class="quick-view-btn" data-view="wuchang">武昌·南湖</button>
+        <button class="quick-view-btn" data-view="hankou">汉口核心</button>
+        <button class="quick-view-btn" data-view="guanggu">光谷片区</button>
+        <button class="quick-view-btn" data-view="hanyang">汉阳·经开</button>
+      </div>
+    </section>
+
+    <!-- Right Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-tabs">
+        <button class="tab-btn active" data-tab="list">📋 板块榜单</button>
+        <button class="tab-btn" data-tab="insights">📊 数据洞察</button>
+        <button class="tab-btn" data-tab="compare">
+          ⚖️ 板块对比
+          <span class="tab-badge" id="compareCount">0</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Sector List -->
+      <div class="tab-panel active" id="tab-list">
+        <div class="filter-box">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="searchInput" placeholder="搜索板块或行政区，如 白沙洲、光谷..." />
+              <button class="clear-search" id="clearSearch" title="清空">×</button>
+            </div>
+            <select class="sort-select" id="sortSelect" aria-label="排序方式">
+              <option value="volume_desc">成交量 ↓</option>
+              <option value="price_desc">均价高 → 低</option>
+              <option value="price_asc">均价低 → 高</option>
+              <option value="change_desc">涨幅高 → 低</option>
+              <option value="change_asc">跌幅大 → 小</option>
+            </select>
+          </div>
+
+          <div class="chip-row" id="quickFilters">
+            <button class="chip active" data-quick="all">全部 (40)</button>
+            <button class="chip" data-quick="up">📈 上涨 (10)</button>
+            <button class="chip" data-quick="down">📉 下跌 (29)</button>
+            <button class="chip" data-quick="high_price">💎 均价≥1.2万</button>
+            <button class="chip" data-quick="high_vol">🔥 成交≥1500套</button>
+          </div>
+
+          <div class="district-scroll" id="districtFilters"></div>
+        </div>
+
+        <div class="list-header">
+          <span>#</span>
+          <span>板块 / 行政区</span>
+          <span>近1年成交</span>
+          <span>均价</span>
+          <span>涨跌幅</span>
+        </div>
+
+        <div class="sector-list" id="sectorList"></div>
+
+        <!-- Bottom Selected Sector Detail Strip -->
+        <div class="detail-drawer" id="detailDrawer"></div>
+      </div>
+
+      <!-- Tab 2: Analytics & Insights -->
+      <div class="tab-panel" id="tab-insights">
+        <div class="scroll-body">
+          <div class="insight-card">
+            <h3>
+              均价 × 涨跌幅 × 成交量 四象限气泡图
+              <span style="font-size:11px;font-weight:500;color:#64748b;">点击气泡定位</span>
+            </h3>
+            <div class="sub">横轴为成交均价(万/㎡)，纵轴为近1年涨跌幅(%)，气泡大小代表成交量</div>
+            <div class="scatter-wrap" id="scatterWrap">
+              <svg id="scatterSvg" viewBox="0 0 380 230"></svg>
+              <div class="scatter-tooltip" id="scatterTooltip"></div>
+            </div>
+          </div>
+
+          <div class="insight-card">
+            <h3>核心极值榜单</h3>
+            <div class="sub">点击任意板块可直接在武汉地图上飞行定位</div>
+            <div class="top-grid" id="topRankings"></div>
+          </div>
+
+          <div class="insight-card">
+            <h3>各行政区板块汇总</h3>
+            <div class="sub">点击行可按行政区筛选地图板块</div>
+            <table class="district-table" id="districtTable">
+              <thead>
+                <tr>
+                  <th>行政区</th>
+                  <th>板块数</th>
+                  <th>总成交(套)</th>
+                  <th>加权均价</th>
+                  <th>均涨跌</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Compare -->
+      <div class="tab-panel" id="tab-compare">
+        <div class="scroll-body" id="compareBody"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    if (typeof L === "undefined") {
+      document.write('<script src="https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>');
+    }
+  </script>
+  <script>
+    if (typeof L === "undefined") {
+      document.write('<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+    }
+  </script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
