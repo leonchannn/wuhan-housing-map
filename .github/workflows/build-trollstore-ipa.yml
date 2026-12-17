@@ -1,0 +1,87 @@
+name: Build Wuhan Housing Map IPA (TrollStore)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build Unsigned/Ad-Hoc iOS IPA for TrollStore
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract iOS project and sync web assets
+        run: |
+          if [ ! -f ios/project.yml ] && [ -f ios-project.zip ]; then
+            unzip -oq ios-project.zip
+          fi
+          mkdir -p ios/WuhanHousingMap/WebAssets
+          cp -f index.html styles.css data.js app.js ios/WuhanHousingMap/WebAssets/
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build arm64 iOS Release App (No Apple Developer Account Needed)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project WuhanHousingMap.xcodeproj \
+            -scheme WuhanHousingMap \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Ad-Hoc Sign & Package TrollStore IPA / TIPA
+        working-directory: ios
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/WuhanHousingMap.app"
+          test -d "$APP_PATH"
+          rm -rf Payload dist
+          mkdir -p Payload dist
+          cp -R "$APP_PATH" Payload/WuhanHousingMap.app
+
+          rm -rf Payload/WuhanHousingMap.app/_CodeSignature
+          codesign --force --deep --sign - --timestamp=none Payload/WuhanHousingMap.app
+
+          zip -qry dist/WuhanHousingMap-TrollStore.ipa Payload
+          cp dist/WuhanHousingMap-TrollStore.ipa dist/WuhanHousingMap-TrollStore.tipa
+          ls -lh dist/
+
+      - name: Upload IPA & TIPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WuhanHousingMap-TrollStore-IPA
+          path: |
+            ios/dist/WuhanHousingMap-TrollStore.ipa
+            ios/dist/WuhanHousingMap-TrollStore.tipa
+
+      - name: Publish GitHub Release (Direct iPhone Safari Download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: 武汉房价地图 巨魔直装版 v1.0.${{ github.run_number }}
+          body: |
+            ### 安装方式（iPhone 巨魔 TrollStore 直装）
+            - **推荐**：在 iPhone Safari 中直接点击下载 `WuhanHousingMap-TrollStore.tipa`，下载完成后点击分享 → 选择 **TrollStore** 即可一键永久安装（无需签名、不过期）。
+            - 也可下载 `WuhanHousingMap-TrollStore.ipa` 导入 TrollStore 安装。
+          files: |
+            ios/dist/WuhanHousingMap-TrollStore.ipa
+            ios/dist/WuhanHousingMap-TrollStore.tipa
