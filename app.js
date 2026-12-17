@@ -979,6 +979,39 @@
     URL.revokeObjectURL(url);
   });
 
+  // Map Fullscreen Toggle (CSS viewport fullscreen — works seamlessly on iOS WKWebView & Desktop)
+  const btnMapFullscreen = document.getElementById("btnMapFullscreen");
+  const btnHeaderFullscreen = document.getElementById("btnHeaderFullscreen");
+
+  function setMapFullscreen(enable) {
+    document.body.classList.toggle("map-fullscreen", enable);
+    if (btnMapFullscreen) {
+      btnMapFullscreen.classList.toggle("is-active", enable);
+      btnMapFullscreen.innerHTML = enable
+        ? '<span class="fs-icon">✕</span><span class="fs-text">退出全屏</span>'
+        : '<span class="fs-icon">⛶</span><span class="fs-text">全屏</span>';
+    }
+    if (btnHeaderFullscreen) {
+      btnHeaderFullscreen.textContent = enable ? "✕ 退出全屏" : "⛶ 地图全屏";
+    }
+    // Recalculate Leaflet viewport immediately & after reflow
+    map.invalidateSize({ animate: false });
+    setTimeout(() => map.invalidateSize({ animate: false }), 160);
+  }
+
+  function toggleMapFullscreen() {
+    setMapFullscreen(!document.body.classList.contains("map-fullscreen"));
+  }
+
+  if (btnMapFullscreen) btnMapFullscreen.addEventListener("click", toggleMapFullscreen);
+  if (btnHeaderFullscreen) btnHeaderFullscreen.addEventListener("click", toggleMapFullscreen);
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && document.body.classList.contains("map-fullscreen")) {
+      setMapFullscreen(false);
+    }
+  });
+
   // Initial Render
   renderDistrictChips();
   renderScatterChart();

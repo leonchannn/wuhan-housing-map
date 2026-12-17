@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>武汉热门板块房价地图 · 40大板块近1年成交数据看板</title>
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.css'" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -11,13 +13,17 @@
   <!-- Top Header -->
   <header class="app-header">
     <div class="brand-group">
-      <div class="brand-logo">汉</div>
+      <img class="brand-logo-img" src="icon.png" alt="武汉房价地图图标" />
       <div class="brand-title">
         <h1>
           武汉房价板块地图
           <span class="brand-badge">40 板块</span>
         </h1>
-        <div class="brand-subtitle">近 1 年二手/新房成交量、均价（万/㎡）与涨跌幅地理分布</div>
+        <div class="brand-subtitle">
+          <span>近 1 年成交量、均价与涨跌幅</span>
+          <span class="dev-inline-sep">｜</span>
+          <span class="dev-inline">开发者：<strong>leon</strong> · 联系：<a href="tel:15672248854">15672248854</a></span>
+        </div>
       </div>
     </div>
 
@@ -45,6 +51,7 @@
     </div>
 
     <div class="header-actions">
+      <button class="btn" id="btnHeaderFullscreen" title="切换地图全屏显示">⛶ 地图全屏</button>
       <button class="btn" id="btnResetView" title="回到武汉全城视角">🎯 全城复位</button>
       <button class="btn btn-primary" id="btnExportCsv" title="导出完整40个板块数据CSV">⬇ 导出 CSV</button>
     </div>
@@ -89,6 +96,12 @@
           </label>
         </div>
       </div>
+
+      <!-- Floating Fullscreen Toggle on Map -->
+      <button class="map-fullscreen-btn" id="btnMapFullscreen" title="地图全屏显示 / 退出全屏" aria-label="地图全屏显示">
+        <span class="fs-icon">⛶</span>
+        <span class="fs-text">全屏</span>
+      </button>
 
       <!-- Legend -->
       <div class="map-legend" id="mapLegend">
@@ -216,6 +229,13 @@
       <div class="tab-panel" id="tab-compare">
         <div class="scroll-body" id="compareBody"></div>
       </div>
+
+      <!-- Developer Info Footer -->
+      <footer class="dev-footer">
+        <span>开发者：<strong>leon</strong></span>
+        <span class="dev-dot">·</span>
+        <span>联系方式：<a href="tel:15672248854">15672248854</a></span>
+      </footer>
     </aside>
   </main>
 
