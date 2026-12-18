@@ -2,147 +2,131 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>武汉热门板块房价地图 · 40大板块近1年成交数据看板</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>江城板块房算助手 · 武汉40大板块房价地图</title>
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.css'" />
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="mobile-tab-map">
   <!-- Top Header -->
   <header class="app-header">
-    <div class="brand-group">
-      <img class="brand-logo-img" src="icon.png" alt="武汉房价地图图标" />
-      <div class="brand-title">
-        <h1>
-          武汉房价板块地图
-          <span class="brand-badge">40 板块</span>
-        </h1>
-        <div class="brand-subtitle">
-          <span>近 1 年成交量、均价与涨跌幅</span>
-          <span class="dev-inline-sep">｜</span>
-          <span class="dev-inline">开发者：<strong>leon</strong> · 联系：<a href="tel:15672248854">15672248854</a></span>
+    <div class="header-top-row">
+      <div class="brand-group">
+        <img class="brand-logo-img" src="icon.png" alt="江城板块房算助手图标" />
+        <div class="brand-title">
+          <h1>
+            江城板块房算助手
+            <span class="brand-badge">40板块</span>
+          </h1>
+          <div class="brand-subtitle">
+            <span>开发者：<strong>leon</strong></span>
+            <span class="dev-sep">·</span>
+            <span>联系：<a href="tel:15672248854">15672248854</a></span>
+          </div>
         </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn btn-dark" id="btnHeaderFullscreen" title="切换地图全屏显示">全屏</button>
+        <button class="btn desktop-only" id="btnResetView" title="回到武汉全城视角">🎯 全城复位</button>
+        <button class="btn btn-primary desktop-only" id="btnExportCsv" title="导出完整40个板块数据CSV">⬇ 导出 CSV</button>
       </div>
     </div>
 
     <div class="header-kpis" id="headerKpis">
       <div class="kpi-pill">
-        <span class="label">当前板块</span>
-        <span class="value" id="kpiCount">40<span class="unit">个</span></span>
-      </div>
-      <div class="kpi-pill">
-        <span class="label">总成交量</span>
-        <span class="value" id="kpiVolume">48,295<span class="unit">套</span></span>
+        <span class="label">总成交</span>
+        <span class="value" id="kpiVolume">48,880<span class="unit">套</span></span>
       </div>
       <div class="kpi-pill">
         <span class="label">加权均价</span>
-        <span class="value" id="kpiAvgPrice">0.92<span class="unit">万/㎡</span></span>
+        <span class="value" id="kpiAvgPrice">0.93<span class="unit">万/㎡</span></span>
       </div>
       <div class="kpi-pill">
+        <span class="label">涨 / 跌</span>
+        <span class="value" id="kpiUpDown"><span class="up">10</span> / <span class="down">29</span></span>
+      </div>
+      <div class="kpi-pill desktop-only">
         <span class="label">均涨跌幅</span>
         <span class="value down" id="kpiAvgChange">-3.4%</span>
       </div>
-      <div class="kpi-pill">
-        <span class="label">上涨/下跌</span>
-        <span class="value" id="kpiUpDown">10 / 29</span>
-      </div>
-    </div>
-
-    <div class="header-actions">
-      <button class="btn" id="btnHeaderFullscreen" title="切换地图全屏显示">⛶ 地图全屏</button>
-      <button class="btn" id="btnResetView" title="回到武汉全城视角">🎯 全城复位</button>
-      <button class="btn btn-primary" id="btnExportCsv" title="导出完整40个板块数据CSV">⬇ 导出 CSV</button>
     </div>
   </header>
 
   <!-- Main Workspace -->
   <main class="app-main">
-    <!-- Left Map Stage -->
-    <section class="map-stage">
-      <div id="map" class="basemap-gray"></div>
+    <!-- Map Pane (Always visible on desktop; Tab 1 on mobile/IPA/APK) -->
+    <section class="map-pane" id="pane-map">
+      <div class="map-stage">
+        <div id="map" class="basemap-gray"></div>
 
-      <!-- Floating Top Toolbar -->
-      <div class="map-toolbar">
-        <!-- Metric Mode Switcher -->
-        <div class="control-card" role="group" aria-label="着色指标">
-          <button class="seg-btn active" data-mode="price">💰 成交均价</button>
-          <button class="seg-btn" data-mode="change">📈 涨跌幅</button>
-          <button class="seg-btn" data-mode="volume">🔥 成交热度</button>
+        <!-- Floating Top-Left Toolbar (Aligned with Mini Program 2-row pills) -->
+        <div class="map-toolbar">
+          <div class="toolbar-row">
+            <div class="control-card" role="group" aria-label="着色指标">
+              <button class="seg-btn active" data-mode="price">均价</button>
+              <button class="seg-btn" data-mode="change">涨跌</button>
+              <button class="seg-btn" data-mode="volume">成交</button>
+            </div>
+            <button class="toggle-pill active" id="btnToggleLabels">标签开</button>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="control-card basemap-group" role="group" aria-label="底图切换">
+              <button class="seg-btn active" data-basemap="gray">极简</button>
+              <button class="seg-btn" data-basemap="std">标准</button>
+              <button class="seg-btn" data-basemap="sat">卫星</button>
+              <button class="seg-btn" data-basemap="dark">暗夜</button>
+            </div>
+            <button class="toggle-pill active" id="btnToggleDistricts">区界开</button>
+          </div>
         </div>
 
-        <!-- Basemap Switcher -->
-        <div class="control-card" role="group" aria-label="底图切换">
-          <button class="seg-btn active" data-basemap="gray">极简灰</button>
-          <button class="seg-btn" data-basemap="std">高德标准</button>
-          <button class="seg-btn" data-basemap="sat">卫星影像</button>
-          <button class="seg-btn" data-basemap="dark">暗夜</button>
+        <!-- Floating Right-Side Controls (Aligned with Mini Program) -->
+        <div class="map-right-tools">
+          <button class="tool-btn" id="btnMapFullscreen" title="地图全屏/退出全屏">全屏</button>
+          <button class="tool-btn" id="btnZoomIn" title="放大地图">＋</button>
+          <button class="tool-btn" id="btnZoomOut" title="缩小地图">－</button>
+          <button class="tool-btn" id="btnMapReset" title="复位全城视野">复位</button>
         </div>
 
-        <!-- Layer Toggles -->
-        <div class="control-card layer-toggles">
-          <label class="toggle-check">
-            <input type="checkbox" id="chkLabels" checked />
-            <span>板块标签</span>
-          </label>
-          <label class="toggle-check">
-            <input type="checkbox" id="chkDistricts" checked />
-            <span>行政区边界</span>
-          </label>
-          <label class="toggle-check">
-            <input type="checkbox" id="chkHalos" checked />
-            <span>成交气泡圈</span>
-          </label>
+        <!-- Quick Region Preset Chips -->
+        <div class="preset-scroll" id="presetScroll">
+          <button class="preset-chip active" data-view="all">全城</button>
+          <button class="preset-chip" data-view="wuchang">武昌·南湖</button>
+          <button class="preset-chip" data-view="hankou">汉口核心</button>
+          <button class="preset-chip" data-view="guanggu">光谷片区</button>
+          <button class="preset-chip" data-view="hanyang">汉阳·经开</button>
         </div>
+
+        <!-- Legend Card -->
+        <div class="map-legend" id="mapLegend">
+          <div class="legend-title">
+            <span id="legendTitle">近1年成交均价 (万/㎡)</span>
+            <span class="legend-subtitle" id="legendHint">蓝低 → 红高</span>
+          </div>
+          <div class="legend-bar" id="legendBar"></div>
+          <div class="legend-ticks" id="legendTicks"></div>
+        </div>
+
+        <!-- Fullscreen Compact Bottom Floating Sector Bar -->
+        <div class="fs-sector-bar" id="fsSectorBar"></div>
       </div>
 
-      <!-- Floating Fullscreen Toggle on Map -->
-      <button class="map-fullscreen-btn" id="btnMapFullscreen" title="地图全屏显示 / 退出全屏" aria-label="地图全屏显示">
-        <span class="fs-icon">⛶</span>
-        <span class="fs-text">全屏</span>
-      </button>
-
-      <!-- Legend -->
-      <div class="map-legend" id="mapLegend">
-        <div class="legend-title">
-          <span id="legendTitle">近1年成交均价 (万/㎡)</span>
-          <span class="legend-subtitle" id="legendHint">颜色深浅代表单价高低</span>
-        </div>
-        <div class="legend-bar" id="legendBar"></div>
-        <div class="legend-ticks" id="legendTicks"></div>
-        <div class="legend-size-note">
-          <span>底圈面积 = 近1年成交量</span>
-          <span class="size-dots">
-            <span style="width:7px;height:7px;"></span>
-            <span style="width:11px;height:11px;"></span>
-            <span style="width:16px;height:16px;"></span>
-          </span>
-        </div>
-      </div>
-
-      <!-- Quick Region Presets -->
-      <div class="map-quick-views">
-        <button class="quick-view-btn" data-view="all">全城 (40)</button>
-        <button class="quick-view-btn" data-view="wuchang">武昌·南湖</button>
-        <button class="quick-view-btn" data-view="hankou">汉口核心</button>
-        <button class="quick-view-btn" data-view="guanggu">光谷片区</button>
-        <button class="quick-view-btn" data-view="hanyang">汉阳·经开</button>
-      </div>
+      <!-- Mobile Bottom Selected Sector Detail Card (Mini Program Style) -->
+      <div class="map-detail-card" id="mapDetailCard"></div>
     </section>
 
-    <!-- Right Sidebar -->
+    <!-- Right Sidebar (Desktop Side Panel; Tab 2 & Tab 3 on Mobile/IPA/APK) -->
     <aside class="sidebar">
-      <div class="sidebar-tabs">
+      <div class="sidebar-tabs desktop-only-tabs">
         <button class="tab-btn active" data-tab="list">📋 板块榜单</button>
-        <button class="tab-btn" data-tab="insights">📊 数据洞察</button>
-        <button class="tab-btn" data-tab="compare">
-          ⚖️ 板块对比
-          <span class="tab-badge" id="compareCount">0</span>
-        </button>
+        <button class="tab-btn" data-tab="insights">📊 洞察与估算</button>
       </div>
 
-      <!-- Tab 1: Sector List -->
+      <!-- Tab 2: Sector List -->
       <div class="tab-panel active" id="tab-list">
         <div class="filter-box">
           <div class="search-row">
@@ -153,14 +137,14 @@
             </div>
             <select class="sort-select" id="sortSelect" aria-label="排序方式">
               <option value="volume_desc">成交量 ↓</option>
-              <option value="price_desc">均价高 → 低</option>
-              <option value="price_asc">均价低 → 高</option>
-              <option value="change_desc">涨幅高 → 低</option>
-              <option value="change_asc">跌幅大 → 小</option>
+              <option value="price_desc">均价高→低</option>
+              <option value="price_asc">均价低→高</option>
+              <option value="change_desc">涨幅高→低</option>
+              <option value="change_asc">跌幅大→小</option>
             </select>
           </div>
 
-          <div class="chip-row" id="quickFilters">
+          <div class="chip-scroll" id="quickFilters">
             <button class="chip active" data-quick="all">全部 (40)</button>
             <button class="chip" data-quick="up">📈 上涨 (10)</button>
             <button class="chip" data-quick="down">📉 下跌 (29)</button>
@@ -168,8 +152,10 @@
             <button class="chip" data-quick="high_vol">🔥 成交≥1500套</button>
           </div>
 
-          <div class="district-scroll" id="districtFilters"></div>
+          <div class="chip-scroll district-scroll" id="districtFilters"></div>
         </div>
+
+        <div class="list-summary-bar" id="listSummaryBar"></div>
 
         <div class="list-header">
           <span>#</span>
@@ -180,41 +166,101 @@
         </div>
 
         <div class="sector-list" id="sectorList"></div>
-
-        <!-- Bottom Selected Sector Detail Strip -->
-        <div class="detail-drawer" id="detailDrawer"></div>
       </div>
 
-      <!-- Tab 2: Analytics & Insights -->
+      <!-- Tab 3: Insights, Mortgage Calculator, Compare & About -->
       <div class="tab-panel" id="tab-insights">
         <div class="scroll-body">
+          <!-- Card 1: Housing Price & Mortgage Calculator (Synced from Mini Program!) -->
           <div class="insight-card">
             <h3>
-              均价 × 涨跌幅 × 成交量 四象限气泡图
-              <span style="font-size:11px;font-weight:500;color:#64748b;">点击气泡定位</span>
+              🧮 板块总价与月供估算
+              <span class="card-sub-tag">实时离线计算</span>
             </h3>
-            <div class="sub">横轴为成交均价(万/㎡)，纵轴为近1年涨跌幅(%)，气泡大小代表成交量</div>
+            <div class="calc-sector-row">
+              <label for="calcSectorSelect">参考板块</label>
+              <select id="calcSectorSelect" class="calc-select"></select>
+            </div>
+            <div class="calc-grid">
+              <div class="calc-field">
+                <label for="calcArea">建筑面积 (㎡)</label>
+                <input id="calcArea" type="number" inputmode="decimal" value="100" min="10" max="1000" />
+              </div>
+              <div class="calc-field">
+                <label for="calcDownPct">首付比例 (%)</label>
+                <input id="calcDownPct" type="number" inputmode="decimal" value="20" min="0" max="100" />
+              </div>
+              <div class="calc-field">
+                <label for="calcYears">贷款年限 (年)</label>
+                <input id="calcYears" type="number" inputmode="numeric" value="30" min="1" max="40" />
+              </div>
+              <div class="calc-field">
+                <label for="calcRate">商贷年利率 (%)</label>
+                <input id="calcRate" type="number" inputmode="decimal" step="0.05" value="3.1" min="0" max="15" />
+              </div>
+            </div>
+            <div class="calc-result">
+              <div class="res-box">
+                <div class="res-l">参考总价</div>
+                <div class="res-v" id="resTotalPrice">80.0<small>万</small></div>
+              </div>
+              <div class="res-box">
+                <div class="res-l">首付金额</div>
+                <div class="res-v" id="resDownPay">16.0<small>万</small></div>
+              </div>
+              <div class="res-box">
+                <div class="res-l">参考月供</div>
+                <div class="res-v brand" id="resMonthly">2,733<small>元</small></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Sector Comparison -->
+          <div class="insight-card">
+            <h3>
+              <span>⚖️ 板块横向对比 (<span id="compareCount">0</span>/4)</span>
+              <span class="card-actions">
+                <button class="text-btn" id="btnFitCompare">🗺 地图聚焦</button>
+                <button class="text-btn" id="btnClearCompare">清空</button>
+              </span>
+            </h3>
+            <div id="compareBody"></div>
+          </div>
+
+          <!-- Card 3: Quadrant Scatter Plot -->
+          <div class="insight-card">
+            <h3>
+              📊 均价 × 涨跌幅 × 成交量 四象限图
+              <span class="card-sub-tag">点击气泡定位</span>
+            </h3>
+            <div class="sub">横轴为成交均价(万/㎡)，纵轴为近1年涨跌幅(%)，红涨绿跌</div>
             <div class="scatter-wrap" id="scatterWrap">
-              <svg id="scatterSvg" viewBox="0 0 380 230"></svg>
+              <svg id="scatterSvg" viewBox="0 0 380 220"></svg>
               <div class="scatter-tooltip" id="scatterTooltip"></div>
             </div>
           </div>
 
+          <!-- Card 4: Top 5 Leaderboards -->
           <div class="insight-card">
-            <h3>核心极值榜单</h3>
-            <div class="sub">点击任意板块可直接在武汉地图上飞行定位</div>
+            <h3>
+              🏆 核心极值榜单
+              <span class="card-sub-tag">点击跳至地图</span>
+            </h3>
             <div class="top-grid" id="topRankings"></div>
           </div>
 
+          <!-- Card 5: District Summary Table -->
           <div class="insight-card">
-            <h3>各行政区板块汇总</h3>
-            <div class="sub">点击行可按行政区筛选地图板块</div>
+            <h3>
+              🏙 各行政区板块汇总
+              <span class="card-sub-tag">点击筛选区域</span>
+            </h3>
             <table class="district-table" id="districtTable">
               <thead>
                 <tr>
                   <th>行政区</th>
-                  <th>板块数</th>
-                  <th>总成交(套)</th>
+                  <th>板块</th>
+                  <th>总成交</th>
                   <th>加权均价</th>
                   <th>均涨跌</th>
                 </tr>
@@ -222,22 +268,60 @@
               <tbody></tbody>
             </table>
           </div>
+
+          <!-- Card 6: About & Developer Info (Synced from Mini Program!) -->
+          <div class="insight-card about-card">
+            <div class="about-head">
+              <img class="about-logo" src="icon.png" alt="江城板块房算助手" />
+              <div>
+                <div class="about-title">江城板块房算助手</div>
+                <div class="about-ver">v2.0 · 武汉40板块成交地图与月供参考工具</div>
+              </div>
+            </div>
+            <div class="dev-info-box">
+              <div class="dev-line">
+                <span class="dl-k">开发者</span>
+                <span class="dl-v">leon</span>
+              </div>
+              <div class="dev-line">
+                <span class="dl-k">联系方式</span>
+                <div class="dl-actions">
+                  <a class="dl-phone" href="tel:15672248854">15672248854</a>
+                  <button class="dl-chip" id="btnCopyPhone">复制</button>
+                  <a class="dl-chip dl-chip-primary" href="tel:15672248854">拨号</a>
+                </div>
+              </div>
+            </div>
+            <div class="about-export-row">
+              <button class="btn btn-primary" id="btnExportCsvMobile" style="width:100%;justify-content:center;">⬇ 导出 40 板块完整数据 (CSV)</button>
+            </div>
+            <p class="disclaimer">
+              说明：本应用内置武汉 40 个热门板块近 1 年公开历史统计数据，仅作城市数据可视化展示与参考总价月供计算之用，不构成任何房产交易或投资建议。
+            </p>
+          </div>
         </div>
       </div>
-
-      <!-- Tab 3: Compare -->
-      <div class="tab-panel" id="tab-compare">
-        <div class="scroll-body" id="compareBody"></div>
-      </div>
-
-      <!-- Developer Info Footer -->
-      <footer class="dev-footer">
-        <span>开发者：<strong>leon</strong></span>
-        <span class="dev-dot">·</span>
-        <span>联系方式：<a href="tel:15672248854">15672248854</a></span>
-      </footer>
     </aside>
   </main>
+
+  <!-- Mobile / iOS IPA / Android APK Bottom 3-Tab Navigation Bar (Mini Program Style!) -->
+  <nav class="mobile-tabbar" id="mobileTabbar" aria-label="主导航">
+    <button class="m-tab active" data-mobile-tab="map">
+      <span class="m-tab-ic">📍</span>
+      <span class="m-tab-tx">房价地图</span>
+    </button>
+    <button class="m-tab" data-mobile-tab="list">
+      <span class="m-tab-ic">📋</span>
+      <span class="m-tab-tx">板块榜单</span>
+    </button>
+    <button class="m-tab" data-mobile-tab="insights">
+      <span class="m-tab-ic">📊</span>
+      <span class="m-tab-tx">洞察估算</span>
+    </button>
+  </nav>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>

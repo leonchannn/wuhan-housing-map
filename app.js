@@ -10,7 +10,6 @@
   const MAX_PRICE = Math.max(...SECTORS.map(s => s.price));
   const TOTAL_VOLUME = SECTORS.reduce((acc, s) => acc + s.volume, 0);
   const CITY_WEIGHTED_PRICE = SECTORS.reduce((acc, s) => acc + s.price * s.volume, 0) / TOTAL_VOLUME;
-  const CITY_AVG_CHANGE = SECTORS.reduce((acc, s) => acc + s.change, 0) / SECTORS.length;
 
   SECTORS.forEach(s => {
     s.volumeRank = byVolumeDesc.findIndex(x => x.name === s.name) + 1;
@@ -24,31 +23,42 @@
     basemap: "gray",      // "gray" | "std" | "sat" | "dark"
     showLabels: true,
     showDistricts: true,
-    showHalos: true,
     search: "",
-    quickFilter: "all",   // "all" | "up" | "down" | "high_price" | "high_vol"
+    quickFilter: "all",
     district: "全部",
     sort: "volume_desc",
     selectedName: "白沙洲",
     hoveredName: null,
+    activePreset: "all",
     compareList: ["白沙洲", "光谷东", "黄埔永清"]
   };
 
   // DOM refs
   const mapEl = document.getElementById("map");
-  const kpiCount = document.getElementById("kpiCount");
   const kpiVolume = document.getElementById("kpiVolume");
   const kpiAvgPrice = document.getElementById("kpiAvgPrice");
   const kpiAvgChange = document.getElementById("kpiAvgChange");
   const kpiUpDown = document.getElementById("kpiUpDown");
   const sectorListEl = document.getElementById("sectorList");
-  const detailDrawerEl = document.getElementById("detailDrawer");
+  const listSummaryBarEl = document.getElementById("listSummaryBar");
+  const mapDetailCardEl = document.getElementById("mapDetailCard");
+  const fsSectorBarEl = document.getElementById("fsSectorBar");
   const searchInput = document.getElementById("searchInput");
   const clearSearchBtn = document.getElementById("clearSearch");
   const sortSelect = document.getElementById("sortSelect");
   const districtFiltersEl = document.getElementById("districtFilters");
   const compareCountEl = document.getElementById("compareCount");
   const compareBodyEl = document.getElementById("compareBody");
+  const calcSectorSelect = document.getElementById("calcSectorSelect");
+  const toastEl = document.getElementById("toast");
+
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
 
   // Color Scales
   function getPriceColor(price) {
@@ -61,7 +71,6 @@
   }
 
   function getChangeColor(change) {
-    // 中国习惯：涨红跌绿
     if (change >= 10) return "#991b1b";
     if (change >= 4) return "#dc2626";
     if (change > 0) return "#f87171";
@@ -103,9 +112,9 @@
     return `${sector.volume}套`;
   }
 
-  // Initialize Leaflet Map centered on Wuhan (GCJ-02)
+  // Initialize Leaflet Map (custom right-side zoom buttons match Mini Program cleanly)
   const map = L.map("map", {
-    center: [30.555, 114.315],
+    center: [30.548, 114.310],
     zoom: 11,
     minZoom: 9,
     maxZoom: 17,
@@ -113,55 +122,38 @@
     preferCanvas: true
   });
 
-  L.control.zoom({ position: "topright" }).addTo(map);
   L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
 
-  // Basemap Tile Layers (AutoNavi / Amap GCJ-02 — crisp Chinese labels, zero API key)
   const amapVector = L.tileLayer(
     "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",
-    {
-      subdomains: ["1", "2", "3", "4"],
-      maxZoom: 18,
-      attribution: "底图 © 高德地图 | 武汉房价数据可视化"
-    }
+    { subdomains: ["1", "2", "3", "4"], maxZoom: 18, attribution: "© 高德地图" }
   );
 
   const amapSatImg = L.tileLayer(
     "https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",
-    {
-      subdomains: ["1", "2", "3", "4"],
-      maxZoom: 18,
-      attribution: "影像 © 高德地图"
-    }
+    { subdomains: ["1", "2", "3", "4"], maxZoom: 18, attribution: "© 高德影像" }
   );
 
   const amapSatRoad = L.tileLayer(
     "https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}",
-    {
-      subdomains: ["1", "2", "3", "4"],
-      maxZoom: 18
-    }
+    { subdomains: ["1", "2", "3", "4"], maxZoom: 18 }
   );
 
   const amapSatGroup = L.layerGroup([amapSatImg, amapSatRoad]);
   amapVector.addTo(map);
 
-  // Layer Groups
   const districtLayerGroup = L.layerGroup().addTo(map);
   const haloLayerGroup = L.layerGroup().addTo(map);
   const markerLayerGroup = L.layerGroup().addTo(map);
-
   const markerMap = new Map();
-  const haloMap = new Map();
 
-  // Fetch Official Wuhan 13-District GeoJSON from Aliyun DataV (GCJ-02 native)
   function renderDistrictGeoJSON(geojson) {
     districtLayerGroup.clearLayers();
     const isDark = state.basemap === "dark" || state.basemap === "sat";
     L.geoJSON(geojson, {
       style: {
         color: isDark ? "rgba(148, 163, 184, 0.72)" : "rgba(37, 99, 235, 0.36)",
-        weight: 1.5,
+        weight: 1.4,
         dashArray: "5, 5",
         fillColor: isDark ? "#38bdf8" : "#3b82f6",
         fillOpacity: 0.03
@@ -184,10 +176,7 @@
 
   let cachedWuhanGeoJSON = null;
   fetch("https://geo.datav.aliyun.com/areas_v3/bound/420100_full.json")
-    .then(res => {
-      if (!res.ok) throw new Error("GeoJSON fetch failed");
-      return res.json();
-    })
+    .then(res => { if (!res.ok) throw new Error("fail"); return res.json(); })
     .then(data => {
       cachedWuhanGeoJSON = data;
       if (state.showDistricts) renderDistrictGeoJSON(cachedWuhanGeoJSON);
@@ -197,13 +186,11 @@
       if (state.showDistricts) renderDistrictGeoJSON(cachedWuhanGeoJSON);
     });
 
-  // Switch Basemap
   function setBasemap(type) {
     state.basemap = type;
     mapEl.classList.remove("basemap-gray", "basemap-dark");
     if (map.hasLayer(amapVector)) map.removeLayer(amapVector);
     if (map.hasLayer(amapSatGroup)) map.removeLayer(amapSatGroup);
-
     if (type === "sat") {
       amapSatGroup.addTo(map);
     } else {
@@ -211,13 +198,9 @@
       if (type === "gray") mapEl.classList.add("basemap-gray");
       if (type === "dark") mapEl.classList.add("basemap-dark");
     }
-
-    if (cachedWuhanGeoJSON && state.showDistricts) {
-      renderDistrictGeoJSON(cachedWuhanGeoJSON);
-    }
+    if (cachedWuhanGeoJSON && state.showDistricts) renderDistrictGeoJSON(cachedWuhanGeoJSON);
   }
 
-  // Filter & Sort Data
   function getFilteredSectors() {
     const q = state.search.trim().toLowerCase();
     let list = SECTORS.filter(s => {
@@ -239,155 +222,121 @@
         case "price_asc": return a.price - b.price;
         case "change_desc": return b.change - a.change;
         case "change_asc": return a.change - b.change;
-        case "volume_desc":
         default: return b.volume - a.volume;
       }
     });
     return list;
   }
 
-  // Build Popup HTML
   function buildPopupHtml(s) {
     const inCompare = state.compareList.includes(s.name);
     const chgCls = getChangeClass(s.change);
     return `
       <div class="popup-card">
         <div class="popup-head">
-          <div>
-            <div class="popup-title">${s.name}</div>
-            <div style="font-size:11px;color:#64748b;margin-top:2px;">${s.tag}</div>
-          </div>
+          <div class="popup-title">${s.name}</div>
           <span class="popup-dist">${s.district}</span>
         </div>
         <div class="popup-grid">
           <div class="popup-metric">
             <div class="m-label">近1年成交</div>
-            <div class="m-val">${s.volume.toLocaleString()}<span style="font-size:10px;font-weight:500;">套</span></div>
+            <div class="m-val">${s.volume}套</div>
           </div>
           <div class="popup-metric">
             <div class="m-label">成交均价</div>
-            <div class="m-val">${s.price.toFixed(2)}<span style="font-size:10px;font-weight:500;">万</span></div>
+            <div class="m-val">${s.price.toFixed(2)}万</div>
           </div>
           <div class="popup-metric">
             <div class="m-label">近1年涨跌</div>
             <div class="m-val ${chgCls}">${formatChange(s.change)}</div>
           </div>
         </div>
-        <div class="popup-desc">${s.desc}</div>
         <div class="popup-footer">
-          <span class="popup-rank-note">成交第${s.volumeRank} · 均价第${s.priceRank} · 涨幅第${s.changeRank}</span>
+          <span class="popup-rank-note">成交第${s.volumeRank} · 均价第${s.priceRank}</span>
           <button class="popup-btn ${inCompare ? "added" : ""}" data-compare-toggle="${s.name}">
-            ${inCompare ? "✓ 已在对比" : "+ 加入对比"}
+            ${inCompare ? "✓ 已对比" : "+ 对比"}
           </button>
         </div>
       </div>
     `;
   }
 
-  // Render Map Markers & Halos
   function renderMapLayers(filtered) {
     haloLayerGroup.clearLayers();
     markerLayerGroup.clearLayers();
     markerMap.clear();
-    haloMap.clear();
 
     filtered.forEach(s => {
       const color = getMarkerColor(s);
       const isSelected = state.selectedName === s.name;
       const isHovered = state.hoveredName === s.name;
 
-      // Volume Halo Circle
-      if (state.showHalos) {
-        const radiusPx = 10 + Math.sqrt(s.volume / MAX_VOLUME) * 28;
-        const halo = L.circleMarker([s.lat, s.lng], {
-          radius: radiusPx,
-          color: color,
-          weight: isSelected ? 2 : 1,
-          opacity: isSelected ? 0.85 : 0.4,
-          fillColor: color,
-          fillOpacity: state.mode === "volume" ? 0.28 : 0.16,
-          interactive: false
-        }).addTo(haloLayerGroup);
-        haloMap.set(s.name, halo);
-      }
+      const radiusPx = 9 + Math.sqrt(s.volume / MAX_VOLUME) * 26;
+      L.circleMarker([s.lat, s.lng], {
+        radius: radiusPx,
+        color,
+        weight: isSelected ? 2 : 1,
+        opacity: isSelected ? 0.85 : 0.38,
+        fillColor: color,
+        fillOpacity: state.mode === "volume" ? 0.28 : 0.16,
+        interactive: false
+      }).addTo(haloLayerGroup);
 
-      // Marker Icon (Pill label or compact dot)
       let html = "";
       if (state.showLabels) {
         html = `
-          <div class="sector-pin ${isSelected ? "is-selected" : ""} ${isHovered ? "is-hovered" : ""}"
-               style="background:${color};">
-            <span class="pin-name">${s.name}</span>
+          <div class="sector-pin ${isSelected ? "is-selected" : ""} ${isHovered ? "is-hovered" : ""}" style="background:${color};">
+            <span>${s.name}</span>
             <span class="pin-val">${formatPinMetric(s)}</span>
           </div>
         `;
       } else {
-        const dotSize = Math.round(11 + (s.volume / MAX_VOLUME) * 14);
-        html = `
-          <div class="sector-dot ${isSelected ? "is-selected" : ""} ${isHovered ? "is-hovered" : ""}"
-               style="width:${dotSize}px;height:${dotSize}px;background:${color};"></div>
-        `;
+        const dotSize = Math.round(11 + (s.volume / MAX_VOLUME) * 12);
+        html = `<div class="sector-dot ${isSelected ? "is-selected" : ""}" style="width:${dotSize}px;height:${dotSize}px;background:${color};"></div>`;
       }
 
-      const icon = L.divIcon({
-        className: "sector-marker-wrapper",
-        html,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0]
-      });
-
-      const zOffset = isSelected ? 1200 : isHovered ? 900 : Math.round(s.volume / 10);
       const marker = L.marker([s.lat, s.lng], {
-        icon,
-        zIndexOffset: zOffset
+        icon: L.divIcon({ className: "sector-marker-wrapper", html, iconSize: [0, 0], iconAnchor: [0, 0] }),
+        zIndexOffset: isSelected ? 1200 : isHovered ? 900 : Math.round(s.volume / 10)
       }).addTo(markerLayerGroup);
 
       marker.bindPopup(() => buildPopupHtml(s), {
         offset: [0, -10],
         closeButton: true,
-        maxWidth: 310,
-        autoPanPaddingTopLeft: [16, 76],
+        maxWidth: 280,
+        autoPanPaddingTopLeft: [16, 86],
         autoPanPaddingBottomRight: [16, 24]
       });
 
-      marker.on("click", () => {
-        selectSector(s.name, false);
-      });
-
-      marker.on("mouseover", () => {
-        highlightRow(s.name, true);
-      });
-
-      marker.on("mouseout", () => {
-        highlightRow(s.name, false);
-      });
-
+      marker.on("click", () => selectSector(s.name, false));
       markerMap.set(s.name, marker);
     });
   }
 
-  // Update Header KPIs
   function updateKPIs(filtered) {
     const count = filtered.length;
     const totalVol = filtered.reduce((acc, s) => acc + s.volume, 0);
-    const weightedPrice = totalVol > 0
-      ? filtered.reduce((acc, s) => acc + s.price * s.volume, 0) / totalVol
-      : 0;
-    const avgChg = count > 0
-      ? filtered.reduce((acc, s) => acc + s.change, 0) / count
-      : 0;
+    const weightedPrice = totalVol > 0 ? filtered.reduce((acc, s) => acc + s.price * s.volume, 0) / totalVol : 0;
+    const avgChg = count > 0 ? filtered.reduce((acc, s) => acc + s.change, 0) / count : 0;
     const upCount = filtered.filter(s => s.change > 0).length;
     const downCount = filtered.filter(s => s.change < 0).length;
 
-    kpiCount.innerHTML = `${count}<span class="unit">个</span>`;
     kpiVolume.innerHTML = `${totalVol.toLocaleString()}<span class="unit">套</span>`;
     kpiAvgPrice.innerHTML = `${weightedPrice.toFixed(2)}<span class="unit">万/㎡</span>`;
-    kpiAvgChange.textContent = formatChange(avgChg);
-    kpiAvgChange.className = `value ${getChangeClass(avgChg)}`;
-    kpiUpDown.innerHTML = `<span style="color:var(--up)">${upCount}</span> / <span style="color:var(--down)">${downCount}</span>`;
+    if (kpiAvgChange) {
+      kpiAvgChange.textContent = formatChange(avgChg);
+      kpiAvgChange.className = `value ${getChangeClass(avgChg)}`;
+    }
+    kpiUpDown.innerHTML = `<span class="up">${upCount}</span> / <span class="down">${downCount}</span>`;
+
+    if (listSummaryBarEl) {
+      listSummaryBarEl.innerHTML = `
+        <span>筛选结果：<strong>${count}</strong> 个板块</span>
+        <span>总成交 <strong>${totalVol.toLocaleString()}</strong> 套 · 均价 <strong>${weightedPrice.toFixed(2)}</strong> 万/㎡</span>
+      `;
+    }
   }
 
-  // Update Legend
   function updateLegend() {
     const title = document.getElementById("legendTitle");
     const hint = document.getElementById("legendHint");
@@ -396,30 +345,82 @@
 
     if (state.mode === "price") {
       title.textContent = "近1年成交均价 (万/㎡)";
-      hint.textContent = "蓝低 → 橙中 → 红高";
+      hint.textContent = "蓝低 → 红高";
       bar.style.background = "linear-gradient(90deg, #0284c7, #0d9488, #d97706, #ea580c, #e11d48, #9f1239)";
-      ticks.innerHTML = `<span>0.33万</span><span>0.75万</span><span>1.05万</span><span>1.40万</span><span>2.21万</span>`;
+      ticks.innerHTML = `<span>0.33万</span><span>1.05万</span><span>2.21万</span>`;
     } else if (state.mode === "change") {
       title.textContent = "近1年涨跌幅 (涨红跌绿)";
-      hint.textContent = "深绿回调 ← 0% → 深红领涨";
-      bar.style.background = "linear-gradient(90deg, #065f46, #059669, #34d399, #94a3b8, #f87171, #dc2626, #991b1b)";
-      ticks.innerHTML = `<span>-26.7%</span><span>-10%</span><span>0%</span><span>+8%</span><span>+16.4%</span>`;
+      hint.textContent = "绿跌 ← 0% → 红涨";
+      bar.style.background = "linear-gradient(90deg, #065f46, #10b981, #94a3b8, #ef4444, #991b1b)";
+      ticks.innerHTML = `<span>-26.7%</span><span>0%</span><span>+16.4%</span>`;
     } else {
       title.textContent = "近1年成交热度 (套)";
-      hint.textContent = "气泡越大交易越活跃";
+      hint.textContent = "气泡越大越活跃";
       bar.style.background = "linear-gradient(90deg, #0284c7, #2563eb, #7c3aed, #ea580c, #dc2626)";
-      ticks.innerHTML = `<span>561套</span><span>900套</span><span>1500套</span><span>2300套</span><span>3411套</span>`;
+      ticks.innerHTML = `<span>561套</span><span>1500套</span><span>3411套</span>`;
     }
   }
 
-  // Render Sidebar Sector List
+  function renderMapDetailCard() {
+    const s = SECTORS.find(x => x.name === state.selectedName) || SECTORS[0];
+    const chgCls = getChangeClass(s.change);
+    const inCompare = state.compareList.includes(s.name);
+
+    mapDetailCardEl.innerHTML = `
+      <div class="dc-head">
+        <div class="dc-left">
+          <span class="dc-name">📍 ${s.name}</span>
+          <span class="dc-dist">${s.district}</span>
+        </div>
+        <div class="dc-btns">
+          <button class="mini-btn ${inCompare ? "mini-btn-dark" : ""}" id="dcCompareBtn">
+            ${inCompare ? "✓ 已对比" : "+ 对比"}
+          </button>
+          <button class="mini-btn mini-btn-brand" id="dcEstimateBtn">估算总价</button>
+        </div>
+      </div>
+      <div class="dc-metrics">
+        <div class="dc-box">
+          <div class="l">近1年成交</div>
+          <div class="v">${s.volume.toLocaleString()}<small>套</small></div>
+          <div class="s">全市第 ${s.volumeRank}</div>
+        </div>
+        <div class="dc-box">
+          <div class="l">成交均价</div>
+          <div class="v">${s.price.toFixed(2)}<small>万</small></div>
+          <div class="s">均价第 ${s.priceRank}</div>
+        </div>
+        <div class="dc-box">
+          <div class="l">近1年涨跌</div>
+          <div class="v ${chgCls}">${formatChange(s.change)}</div>
+          <div class="s">涨幅第 ${s.changeRank}</div>
+        </div>
+      </div>
+      <div class="dc-desc">${s.desc}</div>
+    `;
+
+    fsSectorBarEl.innerHTML = `
+      <span class="fs-s-name">${s.name}</span>
+      <span class="fs-s-dist">${s.district}</span>
+      <span class="fs-s-stat">${s.price.toFixed(2)}万/㎡</span>
+      <span class="fs-s-stat ${chgCls}">${formatChange(s.change)}</span>
+      <span class="fs-s-stat">${s.volume}套</span>
+    `;
+
+    document.getElementById("dcCompareBtn").addEventListener("click", () => toggleCompare(s.name));
+    document.getElementById("dcEstimateBtn").addEventListener("click", () => {
+      if (calcSectorSelect) {
+        calcSectorSelect.value = s.name;
+        recomputeMortgage();
+      }
+      switchTab("insights");
+      switchMobileTab("insights");
+    });
+  }
+
   function renderList(filtered) {
     if (filtered.length === 0) {
-      sectorListEl.innerHTML = `
-        <div style="text-align:center;padding:42px 16px;color:#64748b;font-size:13px;">
-          没有匹配条件的板块，请清空搜索或调整筛选。
-        </div>
-      `;
+      sectorListEl.innerHTML = `<div style="text-align:center;padding:42px 16px;color:#64748b;font-size:13px;">没有匹配条件的板块，请清空搜索或调整筛选。</div>`;
       return;
     }
 
@@ -446,120 +447,53 @@
       `;
     }).join("");
 
-    // Attach Row Listeners
     sectorListEl.querySelectorAll(".sector-row").forEach(row => {
       const name = row.dataset.name;
-      row.addEventListener("click", () => selectSector(name, true));
-      row.addEventListener("mouseenter", () => setHoveredMarker(name));
-      row.addEventListener("mouseleave", () => setHoveredMarker(null));
+      row.addEventListener("click", () => {
+        switchMobileTab("map");
+        selectSector(name, true);
+      });
     });
   }
 
-  function highlightRow(name, active) {
-    const row = sectorListEl.querySelector(`.sector-row[data-name="${name}"]`);
-    if (row) {
-      row.style.background = active ? "#eff6ff" : "";
-    }
-  }
-
-  function setHoveredMarker(name) {
-    state.hoveredName = name;
-    markerMap.forEach((marker, mName) => {
-      const el = marker.getElement();
-      if (!el) return;
-      const pin = el.querySelector(".sector-pin, .sector-dot");
-      if (!pin) return;
-      if (mName === name) {
-        pin.classList.add("is-hovered");
-        marker.setZIndexOffset(1400);
-      } else {
-        pin.classList.remove("is-hovered");
-        marker.setZIndexOffset(mName === state.selectedName ? 1200 : 100);
-      }
-    });
-  }
-
-  // Render Bottom Selected Sector Detail Strip
-  function renderDetailDrawer() {
-    const s = SECTORS.find(x => x.name === state.selectedName) || SECTORS[0];
-    const diffPrice = ((s.price - CITY_WEIGHTED_PRICE) / CITY_WEIGHTED_PRICE) * 100;
-    const chgCls = getChangeClass(s.change);
-    const inCompare = state.compareList.includes(s.name);
-
-    detailDrawerEl.innerHTML = `
-      <div class="detail-header">
-        <div class="detail-title">
-          <span>📍 ${s.name}</span>
-          <span class="detail-tag">${s.district}</span>
-        </div>
-        <button class="btn" style="padding:3px 8px;font-size:11px;" id="drawerCompareBtn">
-          ${inCompare ? "✓ 已对比" : "+ 加入对比"}
-        </button>
-      </div>
-      <div class="detail-metrics">
-        <div class="d-box">
-          <div class="dl">近1年成交量</div>
-          <div class="dv">${s.volume.toLocaleString()}<span style="font-size:11px;font-weight:500;">套</span></div>
-          <div class="ds">全市第 ${s.volumeRank} / 40</div>
-        </div>
-        <div class="d-box">
-          <div class="dl">成交均价</div>
-          <div class="dv">${s.price.toFixed(2)}<span style="font-size:11px;font-weight:500;">万</span></div>
-          <div class="ds">较全城 ${diffPrice >= 0 ? "+" : ""}${diffPrice.toFixed(0)}%</div>
-        </div>
-        <div class="d-box">
-          <div class="dl">近1年涨跌幅</div>
-          <div class="dv ${chgCls}" style="color:var(--${chgCls})">${formatChange(s.change)}</div>
-          <div class="ds">涨幅第 ${s.changeRank} / 40</div>
-        </div>
-      </div>
-      <div class="detail-desc">${s.desc}</div>
-    `;
-
-    document.getElementById("drawerCompareBtn").addEventListener("click", () => {
-      toggleCompare(s.name);
-    });
-  }
-
-  // Select Sector & Fly Map
   function selectSector(name, flyToMarker) {
     state.selectedName = name;
     const s = SECTORS.find(x => x.name === name);
     if (!s) return;
 
-    renderDetailDrawer();
+    renderMapDetailCard();
 
-    // Update row active styling
+    if (calcSectorSelect) {
+      calcSectorSelect.value = s.name;
+      recomputeMortgage();
+    }
+
     sectorListEl.querySelectorAll(".sector-row").forEach(r => {
       r.classList.toggle("is-selected", r.dataset.name === name);
     });
 
-    // Update marker selected styling
     markerMap.forEach((marker, mName) => {
       const el = marker.getElement();
       if (!el) return;
       const pin = el.querySelector(".sector-pin, .sector-dot");
-      if (!pin) return;
-      pin.classList.toggle("is-selected", mName === name);
+      if (pin) pin.classList.toggle("is-selected", mName === name);
       marker.setZIndexOffset(mName === name ? 1300 : Math.round((SECTORS.find(x => x.name === mName)?.volume || 500) / 10));
     });
 
     const marker = markerMap.get(name);
     if (flyToMarker) {
       map.closePopup();
-      map.flyTo([s.lat, s.lng], Math.max(map.getZoom(), 13), { duration: 0.7 });
-      if (marker) {
-        setTimeout(() => marker.openPopup(), 350);
-      }
+      setTimeout(() => {
+        map.invalidateSize({ animate: false });
+        map.flyTo([s.lat, s.lng], Math.max(map.getZoom(), 13), { duration: 0.65 });
+        if (marker) setTimeout(() => marker.openPopup(), 320);
+      }, 40);
     }
   }
 
-  // Render District Chips
   function renderDistrictChips() {
     const counts = {};
-    SECTORS.forEach(s => {
-      counts[s.district] = (counts[s.district] || 0) + 1;
-    });
+    SECTORS.forEach(s => { counts[s.district] = (counts[s.district] || 0) + 1; });
     const ordered = ["全部", ...Object.keys(counts).sort((a, b) => counts[b] - counts[a])];
 
     districtFiltersEl.innerHTML = ordered.map(d => {
@@ -577,55 +511,180 @@
     });
   }
 
-  // Insights Tab: SVG Bubble Scatter Plot (Price vs Change, Size = Volume)
+  // --- Mortgage & Total Price Calculator (Synced from Mini Program!) ---
+  function initMortgageCalculator() {
+    calcSectorSelect.innerHTML = SECTORS.map(s =>
+      `<option value="${s.name}">${s.name} (${s.price.toFixed(2)}万/㎡)</option>`
+    ).join("");
+    calcSectorSelect.value = state.selectedName;
+
+    ["calcSectorSelect", "calcArea", "calcDownPct", "calcYears", "calcRate"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", recomputeMortgage);
+      if (el && el.tagName === "SELECT") el.addEventListener("change", recomputeMortgage);
+    });
+    recomputeMortgage();
+  }
+
+  function recomputeMortgage() {
+    const s = SECTORS.find(x => x.name === calcSectorSelect.value) || SECTORS[0];
+    const area = Math.max(0, parseFloat(document.getElementById("calcArea").value) || 0);
+    const downPct = Math.max(0, Math.min(100, parseFloat(document.getElementById("calcDownPct").value) || 0));
+    const years = Math.max(1, Math.min(40, parseInt(document.getElementById("calcYears").value, 10) || 30));
+    const annualRate = Math.max(0, parseFloat(document.getElementById("calcRate").value) || 0) / 100;
+
+    const totalWan = s.price * area;
+    const downWan = totalWan * (downPct / 100);
+    const loanYuan = (totalWan - downWan) * 10000;
+    const months = years * 12;
+    const mRate = annualRate / 12;
+
+    let monthly = 0;
+    if (loanYuan > 0) {
+      if (mRate === 0) monthly = loanYuan / months;
+      else {
+        const pow = Math.pow(1 + mRate, months);
+        monthly = (loanYuan * mRate * pow) / (pow - 1);
+      }
+    }
+
+    document.getElementById("resTotalPrice").innerHTML = `${totalWan.toFixed(1)}<small>万</small>`;
+    document.getElementById("resDownPay").innerHTML = `${downWan.toFixed(1)}<small>万</small>`;
+    document.getElementById("resMonthly").innerHTML = `${Math.round(monthly).toLocaleString()}<small>元</small>`;
+  }
+
+  // --- Compare ---
+  function toggleCompare(name) {
+    const idx = state.compareList.indexOf(name);
+    if (idx >= 0) {
+      state.compareList.splice(idx, 1);
+      showToast(`已移除 ${name}`);
+    } else {
+      if (state.compareList.length >= 4) state.compareList.shift();
+      state.compareList.push(name);
+      showToast(`已加入对比 (${state.compareList.length}/4)`);
+    }
+    renderCompareSection();
+    renderMapDetailCard();
+    const m = markerMap.get(name);
+    if (m && m.isPopupOpen()) {
+      const s = SECTORS.find(x => x.name === name);
+      if (s) m.setPopupContent(buildPopupHtml(s));
+    }
+  }
+
+  function renderCompareSection() {
+    compareCountEl.textContent = state.compareList.length;
+    if (state.compareList.length === 0) {
+      compareBodyEl.innerHTML = `<div class="compare-empty">可在「房价地图」点击任意板块后点「+ 对比」，最多支持 4 个板块横向对比。</div>`;
+      return;
+    }
+
+    const items = state.compareList.map(n => SECTORS.find(s => s.name === n)).filter(Boolean);
+    compareBodyEl.innerHTML = `
+      <div class="compare-cards">
+        ${items.map(s => {
+          const volPct = Math.round((s.volume / MAX_VOLUME) * 100);
+          const pricePct = Math.round((s.price / MAX_PRICE) * 100);
+          const chgNorm = Math.min(100, Math.round((Math.abs(s.change) / 27) * 100));
+          const chgCls = getChangeClass(s.change);
+          return `
+            <div class="compare-item">
+              <div class="compare-item-head">
+                <div style="cursor:pointer;" data-jump-c="${s.name}">
+                  <strong style="font-size:13.5px;">📍 ${s.name}</strong>
+                  <span style="font-size:11px;color:#64748b;margin-left:5px;">${s.district}</span>
+                </div>
+                <button class="compare-remove" data-remove-c="${s.name}">移除 ✕</button>
+              </div>
+              <div class="c-bar-row">
+                <span style="color:#64748b;">成交量</span>
+                <div class="c-track"><div class="c-fill" style="width:${volPct}%;background:#2563eb;"></div></div>
+                <strong style="text-align:right;">${s.volume}套</strong>
+              </div>
+              <div class="c-bar-row">
+                <span style="color:#64748b;">均价</span>
+                <div class="c-track"><div class="c-fill" style="width:${pricePct}%;background:#ea580c;"></div></div>
+                <strong style="text-align:right;">${s.price.toFixed(2)}万</strong>
+              </div>
+              <div class="c-bar-row">
+                <span style="color:#64748b;">涨跌幅</span>
+                <div class="c-track"><div class="c-fill" style="width:${Math.max(5, chgNorm)}%;background:var(--${chgCls});"></div></div>
+                <strong style="text-align:right;" class="${chgCls}">${formatChange(s.change)}</strong>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    compareBodyEl.querySelectorAll("[data-remove-c]").forEach(btn => {
+      btn.addEventListener("click", () => toggleCompare(btn.dataset.removeC));
+    });
+    compareBodyEl.querySelectorAll("[data-jump-c]").forEach(el => {
+      el.addEventListener("click", () => {
+        switchMobileTab("map");
+        selectSector(el.dataset.jumpC, true);
+      });
+    });
+  }
+
+  document.getElementById("btnClearCompare").addEventListener("click", () => {
+    state.compareList = [];
+    renderCompareSection();
+    renderMapDetailCard();
+  });
+
+  document.getElementById("btnFitCompare").addEventListener("click", () => {
+    const items = state.compareList.map(n => SECTORS.find(s => s.name === n)).filter(Boolean);
+    if (items.length === 0) return;
+    switchMobileTab("map");
+    setTimeout(() => {
+      map.invalidateSize({ animate: false });
+      const bounds = L.latLngBounds(items.map(s => [s.lat, s.lng]));
+      map.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
+    }, 60);
+  });
+
+  // --- SVG Scatter Chart ---
   function renderScatterChart() {
     const svg = document.getElementById("scatterSvg");
     const tooltip = document.getElementById("scatterTooltip");
-    const W = 380, H = 230;
-    const pad = { top: 18, right: 18, bottom: 28, left: 38 };
+    const W = 380, H = 220;
+    const pad = { top: 16, right: 16, bottom: 26, left: 36 };
     const plotW = W - pad.left - pad.right;
     const plotH = H - pad.top - pad.bottom;
 
     const minP = 0.2, maxP = 2.35;
     const minC = -30, maxC = 20;
-
     const xScale = p => pad.left + ((p - minP) / (maxP - minP)) * plotW;
     const yScale = c => pad.top + ((maxC - c) / (maxC - minC)) * plotH;
 
     let parts = [];
-
-    // Grid lines
     [0.5, 1.0, 1.5, 2.0].forEach(p => {
       const x = xScale(p);
       parts.push(`<line x1="${x}" y1="${pad.top}" x2="${x}" y2="${H - pad.bottom}" stroke="#e2e8f0" stroke-dasharray="3,3" />`);
-      parts.push(`<text x="${x}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="#64748b">${p.toFixed(1)}万</text>`);
+      parts.push(`<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="9.5" fill="#64748b">${p.toFixed(1)}万</text>`);
     });
-
     [-20, -10, 0, 10].forEach(c => {
       const y = yScale(c);
       const isZero = c === 0;
       parts.push(`<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="${isZero ? "#94a3b8" : "#e2e8f0"}" stroke-width="${isZero ? 1.4 : 1}" stroke-dasharray="${isZero ? "" : "3,3"}" />`);
-      parts.push(`<text x="${pad.left - 6}" y="${y + 3}" text-anchor="end" font-size="9.5" fill="#64748b">${c > 0 ? "+" + c : c}%</text>`);
+      parts.push(`<text x="${pad.left - 5}" y="${y + 3}" text-anchor="end" font-size="9.5" fill="#64748b">${c > 0 ? "+" + c : c}%</text>`);
     });
 
-    // City avg price vertical reference (place label at bottom where no bubbles overlap)
     const avgX = xScale(CITY_WEIGHTED_PRICE);
     parts.push(`<line x1="${avgX}" y1="${pad.top}" x2="${avgX}" y2="${H - pad.bottom}" stroke="#2563eb" stroke-opacity="0.45" stroke-dasharray="4,2" />`);
     parts.push(`<text x="${avgX + 4}" y="${H - pad.bottom - 5}" font-size="9" font-weight="600" fill="#2563eb">全城均价 ${CITY_WEIGHTED_PRICE.toFixed(2)}万</text>`);
 
-    // Bubbles (largest first so small ones remain clickable on top)
     [...SECTORS].sort((a, b) => b.volume - a.volume).forEach(s => {
       const cx = xScale(s.price);
       const cy = yScale(s.change);
-      const r = 4.2 + Math.sqrt(s.volume / MAX_VOLUME) * 9.5;
+      const r = 4 + Math.sqrt(s.volume / MAX_VOLUME) * 9;
       const fill = s.change > 0 ? "#ef4444" : s.change < 0 ? "#10b981" : "#64748b";
-      parts.push(`
-        <circle class="scatter-dot" data-name="${s.name}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}"
-          fill="${fill}" fill-opacity="0.72" stroke="#ffffff" stroke-width="1.2" style="cursor:pointer;" />
-      `);
+      parts.push(`<circle class="scatter-dot" data-name="${s.name}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}" fill-opacity="0.74" stroke="#ffffff" stroke-width="1.2" style="cursor:pointer;" />`);
     });
 
-    // Annotate key outliers
     ["白沙洲", "光谷东", "徐东", "老南湖", "黄埔永清", "汉南其它"].forEach(name => {
       const s = SECTORS.find(x => x.name === name);
       if (!s) return;
@@ -641,44 +700,36 @@
     svg.querySelectorAll(".scatter-dot").forEach(dot => {
       const name = dot.dataset.name;
       const s = SECTORS.find(x => x.name === name);
-      dot.addEventListener("mouseenter", e => {
-        dot.setAttribute("fill-opacity", "1");
-        dot.setAttribute("stroke", "#0f172a");
+      dot.addEventListener("mouseenter", () => {
         tooltip.style.display = "block";
-        tooltip.innerHTML = `<strong>${s.name}</strong> (${s.district})<br/>均价 ${s.price.toFixed(2)}万/㎡ · 涨跌 ${formatChange(s.change)} · 成交 ${s.volume}套`;
+        tooltip.innerHTML = `<strong>${s.name}</strong> (${s.district})<br/>均价 ${s.price.toFixed(2)}万 · 涨跌 ${formatChange(s.change)} · ${s.volume}套`;
       });
       dot.addEventListener("mousemove", e => {
         const rect = document.getElementById("scatterWrap").getBoundingClientRect();
-        const left = Math.min(rect.width - 175, Math.max(6, e.clientX - rect.left + 10));
-        const top = Math.max(6, e.clientY - rect.top - 42);
-        tooltip.style.left = `${left}px`;
-        tooltip.style.top = `${top}px`;
+        tooltip.style.left = `${Math.min(rect.width - 170, Math.max(6, e.clientX - rect.left + 8))}px`;
+        tooltip.style.top = `${Math.max(6, e.clientY - rect.top - 40)}px`;
       });
-      dot.addEventListener("mouseleave", () => {
-        dot.setAttribute("fill-opacity", "0.72");
-        dot.setAttribute("stroke", "#ffffff");
-        tooltip.style.display = "none";
-      });
+      dot.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
       dot.addEventListener("click", () => {
+        switchMobileTab("map");
         selectSector(name, true);
       });
     });
   }
 
-  // Insights Tab: Leaderboards & District Summary Table
   function renderInsightsLists() {
     const topUp = [...SECTORS].sort((a, b) => b.change - a.change).slice(0, 5);
     const topDown = [...SECTORS].sort((a, b) => a.change - b.change).slice(0, 5);
     const topPrice = [...SECTORS].sort((a, b) => b.price - a.price).slice(0, 5);
     const topVol = [...SECTORS].sort((a, b) => b.volume - a.volume).slice(0, 5);
 
-    const makeBox = (title, items, fmt, clsFn) => `
+    const makeBox = (title, items, fmt, cls) => `
       <div class="mini-rank-box">
         <h4>${title}</h4>
         ${items.map(s => `
           <div class="mini-rank-item" data-jump="${s.name}">
             <span style="font-weight:600;color:#1e293b;">${s.name}</span>
-            <span style="font-weight:700;font-variant-numeric:tabular-nums;color:${clsFn(s)}">${fmt(s)}</span>
+            <span class="${cls}" style="font-weight:800;font-variant-numeric:tabular-nums;">${fmt(s)}</span>
           </div>
         `).join("")}
       </div>
@@ -686,21 +737,21 @@
 
     const container = document.getElementById("topRankings");
     container.innerHTML =
-      makeBox("📈 涨幅 Top 5", topUp, s => formatChange(s.change), () => "var(--up)") +
-      makeBox("📉 跌幅 Top 5", topDown, s => formatChange(s.change), () => "var(--down)") +
-      makeBox("💎 均价 Top 5", topPrice, s => `${s.price.toFixed(2)}万`, () => "#be123c") +
-      makeBox("🔥 成交 Top 5", topVol, s => `${s.volume}套`, () => "var(--brand)");
+      makeBox("📈 涨幅 Top 5", topUp, s => formatChange(s.change), "up") +
+      makeBox("📉 跌幅 Top 5", topDown, s => formatChange(s.change), "down") +
+      makeBox("💎 均价 Top 5", topPrice, s => `${s.price.toFixed(2)}万`, "high") +
+      makeBox("🔥 成交 Top 5", topVol, s => `${s.volume}套`, "brand");
 
     container.querySelectorAll("[data-jump]").forEach(el => {
-      el.addEventListener("click", () => selectSector(el.dataset.jump, true));
+      el.addEventListener("click", () => {
+        switchMobileTab("map");
+        selectSector(el.dataset.jump, true);
+      });
     });
 
-    // District aggregation
     const distMap = {};
     SECTORS.forEach(s => {
-      if (!distMap[s.district]) {
-        distMap[s.district] = { district: s.district, count: 0, volume: 0, priceSum: 0, changeSum: 0 };
-      }
+      if (!distMap[s.district]) distMap[s.district] = { district: s.district, count: 0, volume: 0, priceSum: 0, changeSum: 0 };
       const d = distMap[s.district];
       d.count += 1;
       d.volume += s.volume;
@@ -731,144 +782,53 @@
         renderDistrictChips();
         refreshAll(true);
         switchTab("list");
+        switchMobileTab("list");
       });
     });
   }
 
-  // Compare Tab
-  function toggleCompare(name) {
-    const idx = state.compareList.indexOf(name);
-    if (idx >= 0) {
-      state.compareList.splice(idx, 1);
-    } else {
-      if (state.compareList.length >= 4) {
-        state.compareList.shift();
-      }
-      state.compareList.push(name);
-    }
-    renderCompareTab();
-    renderDetailDrawer();
-    // Refresh open popup if matching
-    const m = markerMap.get(name);
-    if (m && m.isPopupOpen()) {
-      const s = SECTORS.find(x => x.name === name);
-      if (s) m.setPopupContent(buildPopupHtml(s));
-    }
-  }
-
-  function renderCompareTab() {
-    compareCountEl.textContent = state.compareList.length;
-    if (state.compareList.length === 0) {
-      compareBodyEl.innerHTML = `
-        <div class="compare-empty">
-          尚未添加对比板块。<br/>
-          点击地图上的任意板块或下方详情栏中的 <strong>“+ 加入对比”</strong>（最多支持 4 个板块同屏对比）。
-        </div>
-      `;
-      return;
-    }
-
-    const items = state.compareList
-      .map(n => SECTORS.find(s => s.name === n))
-      .filter(Boolean);
-
-    compareBodyEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:12px;color:#64748b;">已选 ${items.length}/4 个板块横向对比</span>
-        <div style="display:flex;gap:6px;">
-          <button class="btn" id="btnFitCompare" style="padding:4px 8px;font-size:11px;">🗺 地图聚焦对比板块</button>
-          <button class="btn" id="btnClearCompare" style="padding:4px 8px;font-size:11px;">清空</button>
-        </div>
-      </div>
-      <div class="compare-cards">
-        ${items.map(s => {
-          const volPct = Math.round((s.volume / MAX_VOLUME) * 100);
-          const pricePct = Math.round((s.price / MAX_PRICE) * 100);
-          const chgNorm = Math.min(100, Math.round((Math.abs(s.change) / 27) * 100));
-          const chgCls = getChangeClass(s.change);
-          return `
-            <div class="compare-item">
-              <div class="compare-item-head">
-                <div>
-                  <strong style="font-size:14px;cursor:pointer;" data-jump-c="${s.name}">📍 ${s.name}</strong>
-                  <span style="font-size:11px;color:#64748b;margin-left:6px;">${s.district}</span>
-                </div>
-                <button class="compare-remove" data-remove-c="${s.name}">移除 ×</button>
-              </div>
-              <div class="compare-bars">
-                <div class="c-bar-row">
-                  <span style="color:#64748b;">成交量</span>
-                  <div class="c-track"><div class="c-fill" style="width:${volPct}%;background:#2563eb;"></div></div>
-                  <strong style="text-align:right;">${s.volume}套</strong>
-                </div>
-                <div class="c-bar-row">
-                  <span style="color:#64748b;">成交均价</span>
-                  <div class="c-track"><div class="c-fill" style="width:${pricePct}%;background:#ea580c;"></div></div>
-                  <strong style="text-align:right;">${s.price.toFixed(2)}万</strong>
-                </div>
-                <div class="c-bar-row">
-                  <span style="color:#64748b;">涨跌幅</span>
-                  <div class="c-track"><div class="c-fill" style="width:${Math.max(4, chgNorm)}%;background:var(--${chgCls});"></div></div>
-                  <strong style="text-align:right;color:var(--${chgCls});">${formatChange(s.change)}</strong>
-                </div>
-              </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
-
-    compareBodyEl.querySelectorAll("[data-remove-c]").forEach(btn => {
-      btn.addEventListener("click", () => toggleCompare(btn.dataset.removeC));
-    });
-    compareBodyEl.querySelectorAll("[data-jump-c]").forEach(el => {
-      el.addEventListener("click", () => selectSector(el.dataset.jumpC, true));
-    });
-    document.getElementById("btnClearCompare").addEventListener("click", () => {
-      state.compareList = [];
-      renderCompareTab();
-      renderDetailDrawer();
-    });
-    document.getElementById("btnFitCompare").addEventListener("click", () => {
-      const bounds = L.latLngBounds(items.map(s => [s.lat, s.lng]));
-      map.fitBounds(bounds, { padding: [70, 70], maxZoom: 13 });
-    });
-  }
-
-  // Main Refresh
   function refreshAll(fitFilteredBounds = false) {
     const filtered = getFilteredSectors();
     updateKPIs(filtered);
     updateLegend();
     renderList(filtered);
     renderMapLayers(filtered);
-    renderDetailDrawer();
-
+    renderMapDetailCard();
     if (fitFilteredBounds && filtered.length > 0) {
       const bounds = L.latLngBounds(filtered.map(s => [s.lat, s.lng]));
-      map.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
+      map.fitBounds(bounds, { padding: [55, 55], maxZoom: 13 });
     }
   }
 
-  // Tab Switching
+  // --- Tabs (Desktop Sidebar Tabs + Mobile 3-Tab Bottom Bar) ---
   function switchTab(tabId) {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${tabId}`));
+  }
+
+  function switchMobileTab(tabId) {
+    document.body.classList.remove("mobile-tab-map", "mobile-tab-list", "mobile-tab-insights");
+    document.body.classList.add(`mobile-tab-${tabId}`);
+    document.querySelectorAll(".m-tab").forEach(b => b.classList.toggle("active", b.dataset.mobileTab === tabId));
+    if (tabId === "map") {
+      setTimeout(() => map.invalidateSize({ animate: false }), 60);
+    }
   }
 
   document.querySelectorAll(".tab-btn").forEach(btn => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Popup Delegated Compare Click
-  document.addEventListener("click", e => {
-    const btn = e.target.closest("[data-compare-toggle]");
-    if (btn) {
-      toggleCompare(btn.dataset.compareToggle);
-    }
+  document.querySelectorAll(".m-tab").forEach(btn => {
+    btn.addEventListener("click", () => switchMobileTab(btn.dataset.mobileTab));
   });
 
-  // Mode Switcher
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("[data-compare-toggle]");
+    if (btn) toggleCompare(btn.dataset.compareToggle);
+  });
+
+  // --- Map Toolbars ---
   document.querySelectorAll("[data-mode]").forEach(btn => {
     btn.addEventListener("click", () => {
       state.mode = btn.dataset.mode;
@@ -877,7 +837,6 @@
     });
   });
 
-  // Basemap Switcher
   document.querySelectorAll("[data-basemap]").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-basemap]").forEach(b => b.classList.toggle("active", b === btn));
@@ -885,14 +844,19 @@
     });
   });
 
-  // Layer Checkboxes
-  document.getElementById("chkLabels").addEventListener("change", e => {
-    state.showLabels = e.target.checked;
+  const btnToggleLabels = document.getElementById("btnToggleLabels");
+  btnToggleLabels.addEventListener("click", () => {
+    state.showLabels = !state.showLabels;
+    btnToggleLabels.classList.toggle("active", state.showLabels);
+    btnToggleLabels.textContent = state.showLabels ? "标签开" : "标签关";
     refreshAll(false);
   });
 
-  document.getElementById("chkDistricts").addEventListener("change", e => {
-    state.showDistricts = e.target.checked;
+  const btnToggleDistricts = document.getElementById("btnToggleDistricts");
+  btnToggleDistricts.addEventListener("click", () => {
+    state.showDistricts = !state.showDistricts;
+    btnToggleDistricts.classList.toggle("active", state.showDistricts);
+    btnToggleDistricts.textContent = state.showDistricts ? "区界开" : "区界关";
     if (state.showDistricts) {
       if (cachedWuhanGeoJSON) renderDistrictGeoJSON(cachedWuhanGeoJSON);
       districtLayerGroup.addTo(map);
@@ -901,12 +865,83 @@
     }
   });
 
-  document.getElementById("chkHalos").addEventListener("change", e => {
-    state.showHalos = e.target.checked;
-    refreshAll(false);
+  // --- Fullscreen & Right-Side Zoom / Reset Controls ---
+  const btnMapFullscreen = document.getElementById("btnMapFullscreen");
+  const btnHeaderFullscreen = document.getElementById("btnHeaderFullscreen");
+
+  function setMapFullscreen(enable) {
+    document.body.classList.toggle("map-fullscreen", enable);
+    if (btnMapFullscreen) {
+      btnMapFullscreen.classList.toggle("is-active", enable);
+      btnMapFullscreen.textContent = enable ? "退出" : "全屏";
+    }
+    if (btnHeaderFullscreen) {
+      btnHeaderFullscreen.textContent = enable ? "退出全屏" : "全屏";
+    }
+    map.invalidateSize({ animate: false });
+    setTimeout(() => map.invalidateSize({ animate: false }), 160);
+  }
+
+  // Expose helper for Android hardware back button
+  window.__handleBackPress = function () {
+    if (document.body.classList.contains("map-fullscreen")) {
+      setMapFullscreen(false);
+      return true;
+    }
+    if (!document.body.classList.contains("mobile-tab-map")) {
+      switchMobileTab("map");
+      return true;
+    }
+    return false;
+  };
+
+  btnMapFullscreen.addEventListener("click", () => setMapFullscreen(!document.body.classList.contains("map-fullscreen")));
+  btnHeaderFullscreen.addEventListener("click", () => setMapFullscreen(!document.body.classList.contains("map-fullscreen")));
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && document.body.classList.contains("map-fullscreen")) setMapFullscreen(false);
   });
 
-  // Search & Sort & Quick Filters
+  document.getElementById("btnZoomIn").addEventListener("click", () => map.zoomIn());
+  document.getElementById("btnZoomOut").addEventListener("click", () => map.zoomOut());
+
+  const CAMERA_VIEWS = {
+    all: { center: [30.548, 114.310], zoom: 11 },
+    wuchang: { center: [30.530, 114.335], zoom: 12.6 },
+    hankou: { center: [30.625, 114.270], zoom: 12.6 },
+    guanggu: { center: [30.488, 114.438], zoom: 12.2 },
+    hanyang: { center: [30.532, 114.215], zoom: 12.2 }
+  };
+
+  function resetAllView() {
+    state.search = "";
+    searchInput.value = "";
+    clearSearchBtn.style.display = "none";
+    state.quickFilter = "all";
+    state.district = "全部";
+    state.activePreset = "all";
+    document.querySelectorAll("[data-quick]").forEach(b => b.classList.toggle("active", b.dataset.quick === "all"));
+    document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === "all"));
+    renderDistrictChips();
+    refreshAll(false);
+    map.flyTo(CAMERA_VIEWS.all.center, CAMERA_VIEWS.all.zoom, { duration: 0.65 });
+  }
+
+  document.getElementById("btnMapReset").addEventListener("click", resetAllView);
+  const btnResetView = document.getElementById("btnResetView");
+  if (btnResetView) btnResetView.addEventListener("click", resetAllView);
+
+  document.querySelectorAll("[data-view]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.view;
+      state.activePreset = key;
+      document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b === btn));
+      const v = CAMERA_VIEWS[key];
+      if (v) map.flyTo(v.center, v.zoom, { duration: 0.65 });
+    });
+  });
+
+  // Search / Sort / Quick Filter
   searchInput.addEventListener("input", e => {
     state.search = e.target.value;
     clearSearchBtn.style.display = state.search ? "block" : "none";
@@ -933,89 +968,48 @@
     });
   });
 
-  // Quick Map Camera Views
-  const CAMERA_VIEWS = {
-    all: { center: [30.545, 114.305], zoom: 11 },
-    wuchang: { center: [30.530, 114.335], zoom: 12.5 },
-    hankou: { center: [30.625, 114.270], zoom: 12.5 },
-    guanggu: { center: [30.488, 114.438], zoom: 12.2 },
-    hanyang: { center: [30.532, 114.215], zoom: 12.2 }
-  };
-
-  document.querySelectorAll("[data-view]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const v = CAMERA_VIEWS[btn.dataset.view];
-      if (v) map.flyTo(v.center, v.zoom, { duration: 0.7 });
-    });
+  // Copy Phone
+  document.getElementById("btnCopyPhone").addEventListener("click", () => {
+    const phone = "15672248854";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(phone).then(() => showToast("已复制联系方式 15672248854")).catch(() => showToast("联系方式：15672248854"));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = phone;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("已复制联系方式 15672248854"); } catch (e) { showToast("联系方式：15672248854"); }
+      document.body.removeChild(ta);
+    }
   });
 
-  document.getElementById("btnResetView").addEventListener("click", () => {
-    state.search = "";
-    searchInput.value = "";
-    clearSearchBtn.style.display = "none";
-    state.quickFilter = "all";
-    state.district = "全部";
-    document.querySelectorAll("[data-quick]").forEach(b => b.classList.toggle("active", b.dataset.quick === "all"));
-    renderDistrictChips();
-    refreshAll(false);
-    map.flyTo([30.545, 114.305], 11, { duration: 0.7 });
-  });
-
-  // Export CSV (UTF-8 BOM so Excel opens Chinese cleanly)
-  document.getElementById("btnExportCsv").addEventListener("click", () => {
+  // Export CSV
+  function exportCsv() {
     const header = ["成交排名", "板块", "行政区", "近1年成交量(套)", "近1年成交均价(万/㎡)", "近1年涨跌幅(%)", "纬度(GCJ-02)", "经度(GCJ-02)"];
-    const rows = SECTORS.map(s => [
-      s.rank, s.name, s.district, s.volume, s.price.toFixed(2), `${s.change}%`, s.lat, s.lng
-    ]);
+    const rows = SECTORS.map(s => [s.rank, s.name, s.district, s.volume, s.price.toFixed(2), `${s.change}%`, s.lat, s.lng]);
     const csv = "\uFEFF" + [header, ...rows].map(r => r.join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "武汉40板块近1年房价地图数据.csv";
+    a.download = "江城板块房算助手-武汉40板块房价数据.csv";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  });
-
-  // Map Fullscreen Toggle (CSS viewport fullscreen — works seamlessly on iOS WKWebView & Desktop)
-  const btnMapFullscreen = document.getElementById("btnMapFullscreen");
-  const btnHeaderFullscreen = document.getElementById("btnHeaderFullscreen");
-
-  function setMapFullscreen(enable) {
-    document.body.classList.toggle("map-fullscreen", enable);
-    if (btnMapFullscreen) {
-      btnMapFullscreen.classList.toggle("is-active", enable);
-      btnMapFullscreen.innerHTML = enable
-        ? '<span class="fs-icon">✕</span><span class="fs-text">退出全屏</span>'
-        : '<span class="fs-icon">⛶</span><span class="fs-text">全屏</span>';
-    }
-    if (btnHeaderFullscreen) {
-      btnHeaderFullscreen.textContent = enable ? "✕ 退出全屏" : "⛶ 地图全屏";
-    }
-    // Recalculate Leaflet viewport immediately & after reflow
-    map.invalidateSize({ animate: false });
-    setTimeout(() => map.invalidateSize({ animate: false }), 160);
+    showToast("已开始下载 CSV");
   }
 
-  function toggleMapFullscreen() {
-    setMapFullscreen(!document.body.classList.contains("map-fullscreen"));
-  }
-
-  if (btnMapFullscreen) btnMapFullscreen.addEventListener("click", toggleMapFullscreen);
-  if (btnHeaderFullscreen) btnHeaderFullscreen.addEventListener("click", toggleMapFullscreen);
-
-  document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && document.body.classList.contains("map-fullscreen")) {
-      setMapFullscreen(false);
-    }
-  });
+  const btnExportCsv = document.getElementById("btnExportCsv");
+  const btnExportCsvMobile = document.getElementById("btnExportCsvMobile");
+  if (btnExportCsv) btnExportCsv.addEventListener("click", exportCsv);
+  if (btnExportCsvMobile) btnExportCsvMobile.addEventListener("click", exportCsv);
 
   // Initial Render
   renderDistrictChips();
+  initMortgageCalculator();
   renderScatterChart();
   renderInsightsLists();
-  renderCompareTab();
+  renderCompareSection();
   refreshAll(false);
 })();
