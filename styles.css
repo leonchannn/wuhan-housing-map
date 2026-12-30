@@ -1150,3 +1150,426 @@ body.map-fullscreen .preset-scroll {
   .m-tab-ic { font-size: 18px; line-height: 1; }
   .m-tab-tx { font-size: 11px; font-weight: 600; }
 }
+
+/* ===== v3.0 Rigid-Demand Features Styles ===== */
+
+/* Map Budget Filter Banner */
+.budget-map-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fff;
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+  width: fit-content;
+}
+
+.banner-clear-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 99px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+/* Favorite buttons */
+.mini-btn.fav-btn.is-fav {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.popup-btn-group {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.popup-fav-btn {
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 4px 8px;
+}
+
+.popup-fav-btn.is-fav {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.row-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.row-fav-btn {
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.row-fav-btn.is-fav {
+  color: #f59e0b;
+}
+
+/* Shared inline / result grids */
+.budget-card {
+  border-color: #bfdbfe;
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 42%);
+}
+
+.calc-inline-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.calc-result-4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.res-box.cash-box {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+}
+
+.budget-tip {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  padding: 6px 9px;
+  margin-bottom: 8px;
+  line-height: 1.45;
+}
+
+.budget-matches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.b-match-chip {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s, background 0.14s;
+}
+
+.b-match-chip:hover {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+}
+
+.b-match-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.b-match-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.b-match-price {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.b-match-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.card-btn-row .btn {
+  justify-content: center;
+  padding: 8px 10px;
+}
+
+/* Loan Mode Tabs */
+.loan-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--bg-app);
+  padding: 3px;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+
+.loan-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.loan-tab.active {
+  background: var(--bg-panel);
+  color: var(--brand);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Tax Config Box */
+.tax-config-box {
+  background: #f8fafc;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  padding: 8px 9px;
+  margin-bottom: 10px;
+}
+
+.tax-config-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.tax-grid {
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr 0.85fr;
+  gap: 6px;
+}
+
+.calc-field.compact {
+  background: #fff;
+  padding: 5px 7px;
+  border-radius: 8px;
+}
+
+.mini-select {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  outline: none;
+  padding: 1px 0;
+}
+
+.tax-break-line {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-bottom: 9px;
+  padding: 5px 8px;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+}
+
+/* Equal Installment vs Equal Principal */
+.repay-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.repay-col {
+  border-radius: 10px;
+  padding: 8px 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.repay-col.eq-install {
+  border-color: var(--brand-border);
+  background: #f8fbff;
+}
+
+.repay-col.eq-prin {
+  border-color: #a7f3d0;
+  background: #f0fdf4;
+}
+
+.rp-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 3px;
+}
+
+.rp-main {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-main small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.rp-sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  line-height: 1.35;
+}
+
+/* Listing Evaluation & Watch Notes */
+.eval-result-box {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px;
+  margin-bottom: 9px;
+}
+
+.eval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.eval-tier {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 99px;
+}
+
+.eval-tier.tier-great { background: #fef2f2; color: #b91c1c; }
+.eval-tier.tier-good { background: #ecfdf5; color: #047857; }
+.eval-tier.tier-fair { background: #eff6ff; color: #1d4ed8; }
+.eval-tier.tier-high { background: #fff7ed; color: #c2410c; }
+
+.eval-unit {
+  font-size: 13.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.eval-line {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.eval-line strong {
+  color: var(--text-primary);
+}
+
+.watch-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.watch-empty {
+  text-align: center;
+  padding: 12px 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  border-radius: 9px;
+}
+
+.watch-item {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.wi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.wi-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wi-del {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.wi-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-btns {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 400px) {
+  .repay-compare,
+  .budget-matches,
+  .card-btn-row {
+    grid-template-columns: 1fr;
+  }
+  .tax-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

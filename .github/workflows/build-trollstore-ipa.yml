@@ -1,4 +1,4 @@
-name: Build Jiangcheng Housing Map (iOS TrollStore IPA + Android APK)
+name: Build 027查房价 (iOS TrollStore IPA + Android APK)
 
 on:
   workflow_dispatch:
@@ -151,14 +151,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: 江城板块房算助手 v2.0.${{ github.run_number }} (iOS 巨魔 + Android APK)
+          tag_name: v3.0.${{ github.run_number }}
+          name: 027查房价 v3.0.${{ github.run_number }} (iOS 巨魔 + Android APK)
           body: |
-            ## 江城板块房算助手 · 武汉40大板块房价地图与月供工具
+            ## 027查房价 · 武汉40大板块房价地图与刚需买房测算工具
 
-            - 全新原创江城龟山电视塔+东湖+房算图标（无第三方商标风险）
-            - 移动端全面同步微信小程序三栏原生排版（房价地图 / 板块榜单 / 洞察估算）
-            - 新增板块总价与月供计算器、全屏悬浮数据条、开发者信息（leon · 15672248854）
+            - 品牌与图标升级：全端更名为 **027查房价**，更新全出血无白角高清图标
+            - 新增 **🎯 预算反推选房**（输入首付/月供/面积反推可买板块并地图高亮）
+            - 升级 **🧮 全能房贷与武汉税费计算器**（商贷/公积金/组合贷、等额本息vs等额本金、武汉契税/增值税/个税/中介费与落地现金）
+            - 新增 **🔍 单套房源比价砍价评估 + 📒 看房记录本**（本地持久化与一键复制对比清单）
+            - 新增 **⭐ 板块收藏夹**，榜单与地图联动筛选，保留开发者信息（leon · 15672248854）
 
             ### 下载安装
             - **iPhone（巨魔 TrollStore）**：推荐直接下载 **`JiangchengHousingMap-TrollStore.tipa`**（或 `.ipa`），分享到 **TrollStore** 一键永久免签安装。

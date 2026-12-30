@@ -1,0 +1,109 @@
+<view class="list-page">
+  <!-- Filter Header -->
+  <view class="filter-box">
+    <view class="search-row">
+      <view class="search-wrap">
+        <text class="search-ic">🔍</text>
+        <input
+          class="search-input"
+          value="{{search}}"
+          placeholder="搜索板块或行政区，如 白沙洲、光谷..."
+          confirm-type="search"
+          bindinput="onSearchInput"
+        />
+        <text class="clear-btn" tt:if="{{search}}" bindtap="onClearSearch">✕</text>
+      </view>
+
+      <picker mode="selector" range="{{sortLabels}}" value="{{sortIndex}}" bindchange="onSortChange">
+        <view class="sort-picker">
+          <text>{{sortLabels[sortIndex]}}</text>
+          <text class="sort-arrow">▾</text>
+        </view>
+      </picker>
+    </view>
+
+    <!-- Quick Filter Chips -->
+    <scroll-view class="chip-scroll" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="chip-inner">
+        <view
+          tt:for="{{quickOptions}}"
+          tt:key="key"
+          class="chip {{quickFilter === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onQuickTap"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+
+    <!-- 13 Districts Filter Chips -->
+    <scroll-view class="chip-scroll" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="chip-inner">
+        <view
+          tt:for="{{districtChips}}"
+          tt:key="name"
+          class="chip dist {{district === item.name ? 'active' : ''}}"
+          data-name="{{item.name}}"
+          bindtap="onDistrictTap"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- Summary Bar -->
+  <view class="summary-bar">
+    <text>筛选 <text class="strong">{{filtered.length}}</text> 个板块</text>
+    <text>总成交 <text class="strong">{{sumVolText}}</text> 套 · 均价 <text class="strong">{{sumPriceText}}</text> 万/㎡</text>
+  </view>
+
+  <!-- Table Header -->
+  <view class="list-head">
+    <text class="col-rk">#</text>
+    <text class="col-nm">板块 / 行政区</text>
+    <text class="col-vl">近1年成交</text>
+    <text class="col-pr">均价</text>
+    <text class="col-ch">涨跌幅</text>
+  </view>
+
+  <!-- Sector Rows -->
+  <view class="empty-box" tt:if="{{filtered.length === 0}}">
+    <text>没有匹配条件的板块，可点击下方按钮重置筛选。</text>
+    <view class="reset-btn" bindtap="onResetFilters">重置筛选</view>
+  </view>
+
+  <view class="list-body" tt:else>
+    <view
+      tt:for="{{filtered}}"
+      tt:key="name"
+      class="sector-row {{item.name === selectedName ? 'is-selected' : ''}}"
+      data-name="{{item.name}}"
+      bindtap="onRowTap"
+    >
+      <text class="col-rk rank-num {{index < 3 ? 'top3' : ''}}">{{index + 1}}</text>
+
+      <view class="col-nm">
+        <view class="name-line">
+          <text class="row-name">{{item.name}}</text>
+          <text
+            class="fav-star {{item.isFav ? 'is-fav' : ''}}"
+            data-name="{{item.name}}"
+            catchtap="onFavTap"
+          >{{item.isFav ? '★' : '☆'}}</text>
+        </view>
+        <text class="row-dist">{{item.district}}</text>
+      </view>
+
+      <view class="col-vl">
+        <text class="vol-num">{{item.volumeText}}</text>
+        <view class="vol-track">
+          <view class="vol-fill" style="width: {{item.volPct}}%;"></view>
+        </view>
+      </view>
+
+      <text class="col-pr price-num">{{item.priceText}}<text class="price-u">万</text></text>
+
+      <view class="col-ch">
+        <text class="change-pill {{item.changeClass}}">{{item.changeText}}</text>
+      </view>
+    </view>
+  </view>
+</view>

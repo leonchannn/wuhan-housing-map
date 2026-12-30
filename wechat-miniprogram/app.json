@@ -1,0 +1,41 @@
+{
+  "pages": [
+    "pages/map/map",
+    "pages/list/list",
+    "pages/insights/insights"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#0f172a",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "027查房价",
+    "backgroundColor": "#f1f5f9",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#64748b",
+    "selectedColor": "#2563eb",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/map/map",
+        "text": "房价地图",
+        "iconPath": "assets/tab-map.png",
+        "selectedIconPath": "assets/tab-map-active.png"
+      },
+      {
+        "pagePath": "pages/list/list",
+        "text": "板块榜单",
+        "iconPath": "assets/tab-list.png",
+        "selectedIconPath": "assets/tab-list-active.png"
+      },
+      {
+        "pagePath": "pages/insights/insights",
+        "text": "洞察估算",
+        "iconPath": "assets/tab-insights.png",
+        "selectedIconPath": "assets/tab-insights-active.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,61 @@
+page {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 26rpx;
+  box-sizing: border-box;
+}
+
+view, text, scroll-view, input, button {
+  box-sizing: border-box;
+}
+
+.up {
+  color: #ef4444;
+}
+
+.down {
+  color: #10b981;
+}
+
+.flat {
+  color: #64748b;
+}
+
+.brand {
+  color: #2563eb;
+}
+
+.high {
+  color: #ea580c;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 22rpx;
+  border: 1rpx solid #e2e8f0;
+  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.04);
+}
+
+.change-pill {
+  display: inline-block;
+  padding: 4rpx 12rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+
+.change-pill.up {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+
+.change-pill.down {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+.change-pill.flat {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+}

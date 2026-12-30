@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>江城板块房算助手 · 武汉40大板块房价地图</title>
+  <title>027查房价 · 武汉40大板块房价地图与买房测算</title>
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.css'" />
@@ -14,10 +14,10 @@
   <header class="app-header">
     <div class="header-top-row">
       <div class="brand-group">
-        <img class="brand-logo-img" src="icon.png" alt="江城板块房算助手图标" />
+        <img class="brand-logo-img" src="icon.png" alt="027查房价图标" />
         <div class="brand-title">
           <h1>
-            江城板块房算助手
+            027查房价
             <span class="brand-badge">40板块</span>
           </h1>
           <div class="brand-subtitle">
@@ -62,7 +62,7 @@
       <div class="map-stage">
         <div id="map" class="basemap-gray"></div>
 
-        <!-- Floating Top-Left Toolbar (Aligned with Mini Program 2-row pills) -->
+        <!-- Floating Top-Left Toolbar -->
         <div class="map-toolbar">
           <div class="toolbar-row">
             <div class="control-card" role="group" aria-label="着色指标">
@@ -82,9 +82,15 @@
             </div>
             <button class="toggle-pill active" id="btnToggleDistricts">区界开</button>
           </div>
+
+          <!-- Budget Match Active Banner -->
+          <div class="budget-map-banner" id="budgetMapBanner" style="display:none;">
+            <span id="budgetBannerText">🎯 已高亮可买板块</span>
+            <button class="banner-clear-btn" id="btnClearBudgetFilter">× 清除</button>
+          </div>
         </div>
 
-        <!-- Floating Right-Side Controls (Aligned with Mini Program) -->
+        <!-- Floating Right-Side Controls -->
         <div class="map-right-tools">
           <button class="tool-btn" id="btnMapFullscreen" title="地图全屏/退出全屏">全屏</button>
           <button class="tool-btn" id="btnZoomIn" title="放大地图">＋</button>
@@ -115,7 +121,7 @@
         <div class="fs-sector-bar" id="fsSectorBar"></div>
       </div>
 
-      <!-- Mobile Bottom Selected Sector Detail Card (Mini Program Style) -->
+      <!-- Mobile Bottom Selected Sector Detail Card -->
       <div class="map-detail-card" id="mapDetailCard"></div>
     </section>
 
@@ -146,6 +152,7 @@
 
           <div class="chip-scroll" id="quickFilters">
             <button class="chip active" data-quick="all">全部 (40)</button>
+            <button class="chip" data-quick="fav">⭐ 已收藏 (<span id="favFilterCount">0</span>)</button>
             <button class="chip" data-quick="up">📈 上涨 (10)</button>
             <button class="chip" data-quick="down">📉 下跌 (29)</button>
             <button class="chip" data-quick="high_price">💎 均价≥1.2万</button>
@@ -168,15 +175,77 @@
         <div class="sector-list" id="sectorList"></div>
       </div>
 
-      <!-- Tab 3: Insights, Mortgage Calculator, Compare & About -->
+      <!-- Tab 3: Rigid-Demand Tools, Insights & About -->
       <div class="tab-panel" id="tab-insights">
         <div class="scroll-body">
-          <!-- Card 1: Housing Price & Mortgage Calculator (Synced from Mini Program!) -->
+          <!-- Card 1: Budget Reverse Selection -->
+          <div class="insight-card budget-card">
+            <h3>
+              🎯 预算反推选房（我能买哪儿？）
+              <span class="card-sub-tag">刚需必备</span>
+            </h3>
+            <div class="calc-grid">
+              <div class="calc-field">
+                <label for="budgetDown">手头首付预算 (万)</label>
+                <input id="budgetDown" type="number" inputmode="decimal" value="25" min="0" max="5000" />
+              </div>
+              <div class="calc-field">
+                <label for="budgetMonthly">月供承受上限 (元/月)</label>
+                <input id="budgetMonthly" type="number" inputmode="numeric" value="4000" min="0" max="200000" />
+              </div>
+              <div class="calc-field">
+                <label for="budgetArea">期望最小面积 (㎡)</label>
+                <input id="budgetArea" type="number" inputmode="decimal" value="90" min="20" max="500" />
+              </div>
+              <div class="calc-field">
+                <label for="budgetYears">贷款年限 (年)</label>
+                <input id="budgetYears" type="number" inputmode="numeric" value="30" min="1" max="40" />
+              </div>
+            </div>
+            <div class="calc-inline-row">
+              <label for="budgetLoanType">贷款方案</label>
+              <select id="budgetLoanType" class="calc-select">
+                <option value="commercial">商业贷款 (年利率 3.1%)</option>
+                <option value="fund">公积金贷 (年利率 2.6%)</option>
+              </select>
+            </div>
+            <div class="calc-result-4">
+              <div class="res-box">
+                <div class="res-l">最高可贷</div>
+                <div class="res-v" id="bResLoan">93.7<small>万</small></div>
+              </div>
+              <div class="res-box">
+                <div class="res-l">总价上限</div>
+                <div class="res-v brand" id="bResTotal">118.7<small>万</small></div>
+              </div>
+              <div class="res-box">
+                <div class="res-l">单价上限</div>
+                <div class="res-v" id="bResPrice">1.32<small>万/㎡</small></div>
+              </div>
+              <div class="res-box">
+                <div class="res-l">可买板块</div>
+                <div class="res-v up" id="bResCount">34<small>个</small></div>
+              </div>
+            </div>
+            <div class="budget-tip" id="budgetTip"></div>
+            <div class="budget-matches" id="budgetMatches"></div>
+            <div class="card-btn-row">
+              <button class="btn btn-primary" id="btnBudgetMap">🗺 地图高亮可买板块</button>
+              <button class="btn" id="btnBudgetCopy">📋 复制选房方案</button>
+            </div>
+          </div>
+
+          <!-- Card 2: Upgraded Mortgage & Wuhan Closing Cost Calculator -->
           <div class="insight-card">
             <h3>
-              🧮 板块总价与月供估算
+              🧮 房贷与武汉税费落地成本
               <span class="card-sub-tag">实时离线计算</span>
             </h3>
+            <div class="loan-mode-tabs" role="group" aria-label="贷款方式">
+              <button class="loan-tab active" data-loan-mode="commercial">商业贷款</button>
+              <button class="loan-tab" data-loan-mode="fund">公积金贷</button>
+              <button class="loan-tab" data-loan-mode="combo">组合贷款</button>
+            </div>
             <div class="calc-sector-row">
               <label for="calcSectorSelect">参考板块</label>
               <select id="calcSectorSelect" class="calc-select"></select>
@@ -194,28 +263,119 @@
                 <label for="calcYears">贷款年限 (年)</label>
                 <input id="calcYears" type="number" inputmode="numeric" value="30" min="1" max="40" />
               </div>
-              <div class="calc-field">
+              <div class="calc-field" id="calcCommRateWrap">
                 <label for="calcRate">商贷年利率 (%)</label>
                 <input id="calcRate" type="number" inputmode="decimal" step="0.05" value="3.1" min="0" max="15" />
               </div>
+              <div class="calc-field" id="calcFundRateWrap" style="display:none;">
+                <label for="calcFundRate">公积金年利率 (%)</label>
+                <input id="calcFundRate" type="number" inputmode="decimal" step="0.05" value="2.6" min="0" max="15" />
+              </div>
+              <div class="calc-field" id="calcFundAmtWrap" style="display:none;">
+                <label for="calcFundAmount">公积金贷款额度 (万)</label>
+                <input id="calcFundAmount" type="number" inputmode="decimal" step="5" value="60" min="0" max="500" />
+              </div>
             </div>
-            <div class="calc-result">
+
+            <div class="tax-config-box">
+              <div class="tax-config-title">武汉二手房税费与中介费</div>
+              <div class="tax-grid">
+                <div class="calc-field compact">
+                  <label for="calcHomeIndex">购房套数</label>
+                  <select id="calcHomeIndex" class="mini-select">
+                    <option value="first">首套</option>
+                    <option value="second">二套</option>
+                  </select>
+                </div>
+                <div class="calc-field compact">
+                  <label for="calcHoldStatus">房龄情况</label>
+                  <select id="calcHoldStatus" class="mini-select">
+                    <option value="5y_only">满五唯一</option>
+                    <option value="2y_not">满二非唯一</option>
+                    <option value="under_2y">不满二年</option>
+                  </select>
+                </div>
+                <div class="calc-field compact">
+                  <label for="calcAgentPct">中介费 (%)</label>
+                  <input id="calcAgentPct" type="number" inputmode="decimal" step="0.1" value="1.5" min="0" max="3" />
+                </div>
+              </div>
+            </div>
+
+            <div class="calc-result-4">
               <div class="res-box">
                 <div class="res-l">参考总价</div>
                 <div class="res-v" id="resTotalPrice">80.0<small>万</small></div>
               </div>
               <div class="res-box">
-                <div class="res-l">首付金额</div>
+                <div class="res-l">房屋首付</div>
                 <div class="res-v" id="resDownPay">16.0<small>万</small></div>
               </div>
               <div class="res-box">
-                <div class="res-l">参考月供</div>
-                <div class="res-v brand" id="resMonthly">2,733<small>元</small></div>
+                <div class="res-l">税费+中介</div>
+                <div class="res-v high" id="resTaxAgent">2.0<small>万</small></div>
               </div>
+              <div class="res-box cash-box">
+                <div class="res-l">落地共需现金</div>
+                <div class="res-v brand" id="resCashNeeded">18.0<small>万</small></div>
+              </div>
+            </div>
+            <div class="tax-break-line" id="resTaxBreak"></div>
+
+            <div class="repay-compare">
+              <div class="repay-col eq-install">
+                <div class="rp-tag">等额本息（月供固定）</div>
+                <div class="rp-main" id="resEqInstallMonth">2,733<small>元/月</small></div>
+                <div class="rp-sub">总利息 <strong id="resEqInstallInt">34.4万</strong></div>
+              </div>
+              <div class="repay-col eq-prin">
+                <div class="rp-tag">等额本金（逐月递减）</div>
+                <div class="rp-main" id="resEqPrinFirst">3,431<small>首月/元</small></div>
+                <div class="rp-sub">月减 <span id="resEqPrinDrop">4.6元</span> · 省息 <strong class="down" id="resSaveInt">4.4万</strong>（总息 <span id="resEqPrinInt">30.0万</span>）</div>
+              </div>
+            </div>
+
+            <div class="card-btn-row">
+              <button class="btn" id="btnCopyMortgage" style="width:100%;justify-content:center;">📋 复制完整测算单（含首付/税费/月供）</button>
             </div>
           </div>
 
-          <!-- Card 2: Sector Comparison -->
+          <!-- Card 3: Single Listing Evaluator & Watch Notes -->
+          <div class="insight-card">
+            <h3>
+              🔍 单套房源贵不贵？比价与看房本
+              <span class="card-sub-tag">已记 <span id="watchNoteCount">0</span> 套</span>
+            </h3>
+            <div class="calc-sector-row">
+              <label for="evalSectorSelect">所属板块</label>
+              <select id="evalSectorSelect" class="calc-select"></select>
+            </div>
+            <div class="calc-field" style="margin-bottom:8px;">
+              <label for="evalNote">小区 / 房源备注</label>
+              <input id="evalNote" type="text" placeholder="如：万科金色城市 精装三房 中间楼层" />
+            </div>
+            <div class="calc-grid">
+              <div class="calc-field">
+                <label for="evalArea">建筑面积 (㎡)</label>
+                <input id="evalArea" type="number" inputmode="decimal" value="100" min="10" max="1000" />
+              </div>
+              <div class="calc-field">
+                <label for="evalTotalPrice">房东报价 (万)</label>
+                <input id="evalTotalPrice" type="number" inputmode="decimal" value="85" min="1" max="10000" />
+              </div>
+            </div>
+
+            <div class="eval-result-box" id="evalResultBox"></div>
+
+            <div class="card-btn-row" style="margin-bottom:10px;">
+              <button class="btn btn-primary" id="btnAddWatchNote">📌 记入看房本</button>
+              <button class="btn" id="btnCopyWatchNotes">📋 复制全部记录</button>
+            </div>
+
+            <div class="watch-notes-list" id="watchNotesList"></div>
+          </div>
+
+          <!-- Card 4: Sector Comparison -->
           <div class="insight-card">
             <h3>
               <span>⚖️ 板块横向对比 (<span id="compareCount">0</span>/4)</span>
@@ -227,7 +387,7 @@
             <div id="compareBody"></div>
           </div>
 
-          <!-- Card 3: Quadrant Scatter Plot -->
+          <!-- Card 5: Quadrant Scatter Plot -->
           <div class="insight-card">
             <h3>
               📊 均价 × 涨跌幅 × 成交量 四象限图
@@ -240,7 +400,7 @@
             </div>
           </div>
 
-          <!-- Card 4: Top 5 Leaderboards -->
+          <!-- Card 6: Top 5 Leaderboards -->
           <div class="insight-card">
             <h3>
               🏆 核心极值榜单
@@ -249,7 +409,7 @@
             <div class="top-grid" id="topRankings"></div>
           </div>
 
-          <!-- Card 5: District Summary Table -->
+          <!-- Card 7: District Summary Table -->
           <div class="insight-card">
             <h3>
               🏙 各行政区板块汇总
@@ -269,13 +429,13 @@
             </table>
           </div>
 
-          <!-- Card 6: About & Developer Info (Synced from Mini Program!) -->
+          <!-- Card 8: About & Developer Info -->
           <div class="insight-card about-card">
             <div class="about-head">
-              <img class="about-logo" src="icon.png" alt="江城板块房算助手" />
+              <img class="about-logo" src="icon.png" alt="027查房价" />
               <div>
-                <div class="about-title">江城板块房算助手</div>
-                <div class="about-ver">v2.0 · 武汉40板块成交地图与月供参考工具</div>
+                <div class="about-title">027查房价</div>
+                <div class="about-ver">v3.0 · 武汉40板块房价地图与刚需买房工具</div>
               </div>
             </div>
             <div class="dev-info-box">
@@ -296,7 +456,7 @@
               <button class="btn btn-primary" id="btnExportCsvMobile" style="width:100%;justify-content:center;">⬇ 导出 40 板块完整数据 (CSV)</button>
             </div>
             <p class="disclaimer">
-              说明：本应用内置武汉 40 个热门板块近 1 年公开历史统计数据，仅作城市数据可视化展示与参考总价月供计算之用，不构成任何房产交易或投资建议。
+              说明：本应用内置武汉 40 个热门板块近 1 年公开历史统计数据，房贷、税费、预算反推与参考还价区间均基于数学模型估算，仅作城市数据可视化与买房测算参考，不构成任何房产交易、贷款审批或投资建议。具体政策请以武汉当地主管部门及银行最新要求为准。
             </p>
           </div>
         </div>
@@ -304,7 +464,7 @@
     </aside>
   </main>
 
-  <!-- Mobile / iOS IPA / Android APK Bottom 3-Tab Navigation Bar (Mini Program Style!) -->
+  <!-- Mobile / iOS IPA / Android APK Bottom 3-Tab Navigation Bar -->
   <nav class="mobile-tabbar" id="mobileTabbar" aria-label="主导航">
     <button class="m-tab active" data-mobile-tab="map">
       <span class="m-tab-ic">📍</span>

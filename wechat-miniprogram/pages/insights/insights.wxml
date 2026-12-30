@@ -1,0 +1,410 @@
+<view class="insights-page">
+  <!-- Card 1: Budget Reverse Selection -->
+  <view class="card section-card budget-card">
+    <view class="card-head">
+      <text class="card-title">🎯 预算反推选房（我能买哪儿？）</text>
+      <text class="sub-tag">刚需必备</text>
+    </view>
+
+    <view class="calc-grid">
+      <view class="calc-field">
+        <text class="field-label">手头首付预算 (万)</text>
+        <input class="field-input" type="digit" value="{{budgetDown}}" data-field="budgetDown" bindinput="onBudgetInput" />
+      </view>
+      <view class="calc-field">
+        <text class="field-label">月供承受上限 (元/月)</text>
+        <input class="field-input" type="number" value="{{budgetMonthly}}" data-field="budgetMonthly" bindinput="onBudgetInput" />
+      </view>
+      <view class="calc-field">
+        <text class="field-label">期望最小面积 (㎡)</text>
+        <input class="field-input" type="digit" value="{{budgetArea}}" data-field="budgetArea" bindinput="onBudgetInput" />
+      </view>
+      <view class="calc-field">
+        <text class="field-label">贷款年限 (年)</text>
+        <input class="field-input" type="number" value="{{budgetYears}}" data-field="budgetYears" bindinput="onBudgetInput" />
+      </view>
+    </view>
+
+    <view class="calc-sector-row">
+      <text class="field-label inline">贷款方案</text>
+      <picker mode="selector" range="{{budgetLoanLabels}}" value="{{budgetLoanIndex}}" bindchange="onBudgetLoanChange">
+        <view class="sector-picker">
+          <text>{{budgetLoanLabels[budgetLoanIndex]}}</text>
+          <text class="picker-arrow">▾</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="res-grid-4">
+      <view class="res-box">
+        <text class="res-l">最高可贷</text>
+        <text class="res-v">{{budgetRes.loanText}}<text class="res-u">万</text></text>
+      </view>
+      <view class="res-box cash-box">
+        <text class="res-l">总价上限</text>
+        <text class="res-v brand">{{budgetRes.totalText}}<text class="res-u">万</text></text>
+      </view>
+      <view class="res-box">
+        <text class="res-l">单价上限</text>
+        <text class="res-v">{{budgetRes.priceText}}<text class="res-u">万/㎡</text></text>
+      </view>
+      <view class="res-box">
+        <text class="res-l">可买板块</text>
+        <text class="res-v up">{{budgetRes.matched.length}}<text class="res-u">个</text></text>
+      </view>
+    </view>
+
+    <text class="tip-banner">{{budgetRes.tipText}}</text>
+
+    <view class="match-grid" wx:if="{{budgetRes.topMatches.length > 0}}">
+      <view class="match-chip" wx:for="{{budgetRes.topMatches}}" wx:key="name" data-name="{{item.name}}" bindtap="onJumpSector">
+        <view class="mc-top">
+          <text class="mc-name">{{item.name}}</text>
+          <text class="mc-price">{{item.priceText}}万</text>
+        </view>
+        <text class="mc-sub">{{item.district}} · 约买 {{item.buyableArea}}㎡</text>
+      </view>
+    </view>
+
+    <view class="btn-row-2">
+      <view class="action-btn primary" bindtap="onBudgetMapTap">🗺 地图高亮可买</view>
+      <view class="action-btn" bindtap="onBudgetCopyTap">📋 复制选房方案</view>
+    </view>
+  </view>
+
+  <!-- Card 2: Upgraded Mortgage & Wuhan Closing Cost Calculator -->
+  <view class="card section-card">
+    <view class="card-head">
+      <text class="card-title">🧮 房贷与武汉税费落地成本</text>
+      <text class="sub-tag">实时离线计算</text>
+    </view>
+
+    <view class="loan-tabs">
+      <view class="loan-tab {{loanMode === 'commercial' ? 'active' : ''}}" data-mode="commercial" bindtap="onLoanModeTap">商业贷款</view>
+      <view class="loan-tab {{loanMode === 'fund' ? 'active' : ''}}" data-mode="fund" bindtap="onLoanModeTap">公积金贷</view>
+      <view class="loan-tab {{loanMode === 'combo' ? 'active' : ''}}" data-mode="combo" bindtap="onLoanModeTap">组合贷款</view>
+    </view>
+
+    <view class="calc-sector-row">
+      <text class="field-label inline">参考板块</text>
+      <picker mode="selector" range="{{sectorPickerLabels}}" value="{{calcSectorIndex}}" bindchange="onCalcSectorChange">
+        <view class="sector-picker">
+          <text>{{sectorPickerLabels[calcSectorIndex]}}</text>
+          <text class="picker-arrow">▾</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="calc-grid">
+      <view class="calc-field">
+        <text class="field-label">建筑面积 (㎡)</text>
+        <input class="field-input" type="digit" value="{{area}}" data-field="area" bindinput="onCalcInput" />
+      </view>
+      <view class="calc-field">
+        <text class="field-label">首付比例 (%)</text>
+        <input class="field-input" type="digit" value="{{downPct}}" data-field="downPct" bindinput="onCalcInput" />
+      </view>
+      <view class="calc-field">
+        <text class="field-label">贷款年限 (年)</text>
+        <input class="field-input" type="number" value="{{years}}" data-field="years" bindinput="onCalcInput" />
+      </view>
+      <view class="calc-field" wx:if="{{loanMode !== 'fund'}}">
+        <text class="field-label">商贷年利率 (%)</text>
+        <input class="field-input" type="digit" value="{{rate}}" data-field="rate" bindinput="onCalcInput" />
+      </view>
+      <view class="calc-field" wx:if="{{loanMode !== 'commercial'}}">
+        <text class="field-label">公积金利率 (%)</text>
+        <input class="field-input" type="digit" value="{{fundRate}}" data-field="fundRate" bindinput="onCalcInput" />
+      </view>
+      <view class="calc-field" wx:if="{{loanMode === 'combo'}}">
+        <text class="field-label">公积金贷款 (万)</text>
+        <input class="field-input" type="digit" value="{{fundAmount}}" data-field="fundAmount" bindinput="onCalcInput" />
+      </view>
+    </view>
+
+    <view class="tax-box">
+      <text class="tax-title">武汉二手房税费与中介费</text>
+      <view class="tax-row">
+        <view class="tax-cell">
+          <text class="field-label">购房套数</text>
+          <picker mode="selector" range="{{homeIndexLabels}}" value="{{homeIndex}}" bindchange="onHomeIndexChange">
+            <view class="mini-picker">{{homeIndexLabels[homeIndex]}} ▾</view>
+          </picker>
+        </view>
+        <view class="tax-cell wide">
+          <text class="field-label">房龄情况</text>
+          <picker mode="selector" range="{{holdStatusLabels}}" value="{{holdIndex}}" bindchange="onHoldIndexChange">
+            <view class="mini-picker">{{holdStatusLabels[holdIndex]}} ▾</view>
+          </picker>
+        </view>
+        <view class="tax-cell">
+          <text class="field-label">中介费(%)</text>
+          <input class="mini-input" type="digit" value="{{agentPct}}" data-field="agentPct" bindinput="onCalcInput" />
+        </view>
+      </view>
+    </view>
+
+    <view class="res-grid-4">
+      <view class="res-box">
+        <text class="res-l">参考总价</text>
+        <text class="res-v">{{totalPrice}}<text class="res-u">万</text></text>
+      </view>
+      <view class="res-box">
+        <text class="res-l">房屋首付</text>
+        <text class="res-v">{{downPay}}<text class="res-u">万</text></text>
+      </view>
+      <view class="res-box">
+        <text class="res-l">税费+中介</text>
+        <text class="res-v high">{{taxAgent}}<text class="res-u">万</text></text>
+      </view>
+      <view class="res-box cash-box">
+        <text class="res-l">落地共需现金</text>
+        <text class="res-v brand">{{cashNeeded}}<text class="res-u">万</text></text>
+      </view>
+    </view>
+
+    <text class="tip-banner">{{taxBreakText}}</text>
+
+    <view class="repay-grid">
+      <view class="repay-card install">
+        <text class="rp-tag">等额本息（固定月供）</text>
+        <text class="rp-val">{{monthly}}<text class="res-u">元/月</text></text>
+        <text class="rp-sub">总利息 {{eqInstallIntText}} 万</text>
+      </view>
+      <view class="repay-card prin">
+        <text class="rp-tag">等额本金（逐月递减）</text>
+        <text class="rp-val">{{eqPrinFirstText}}<text class="res-u">首月/元</text></text>
+        <text class="rp-sub">月减 {{eqPrinDropText}} 元 · 省息 {{saveIntText}} 万</text>
+      </view>
+    </view>
+
+    <view class="action-btn full" bindtap="onCopyMortgageTap">📋 复制完整测算单（首付/税费/月供）</view>
+  </view>
+
+  <!-- Card 3: Single Listing Evaluator & Watch Notes -->
+  <view class="card section-card">
+    <view class="card-head">
+      <text class="card-title">🔍 单套房源比价与看房本</text>
+      <text class="sub-tag">已记 {{watchNotes.length}} 套</text>
+    </view>
+
+    <view class="calc-sector-row">
+      <text class="field-label inline">所属板块</text>
+      <picker mode="selector" range="{{sectorPickerLabels}}" value="{{evalSectorIndex}}" bindchange="onEvalSectorChange">
+        <view class="sector-picker">
+          <text>{{sectorPickerLabels[evalSectorIndex]}}</text>
+          <text class="picker-arrow">▾</text>
+        </view>
+      </picker>
+    </view>
+
+    <view class="note-input-wrap">
+      <text class="field-label">小区 / 房源备注</text>
+      <input class="field-input" value="{{evalNote}}" placeholder="如：万科金色城市 精装三房" data-field="evalNote" bindinput="onEvalInput" />
+    </view>
+
+    <view class="calc-grid">
+      <view class="calc-field">
+        <text class="field-label">建筑面积 (㎡)</text>
+        <input class="field-input" type="digit" value="{{evalArea}}" data-field="evalArea" bindinput="onEvalInput" />
+      </view>
+      <view class="calc-field">
+        <text class="field-label">房东报价 (万)</text>
+        <input class="field-input" type="digit" value="{{evalTotalPrice}}" data-field="evalTotalPrice" bindinput="onEvalInput" />
+      </view>
+    </view>
+
+    <view class="eval-box">
+      <view class="eval-head">
+        <text class="eval-tier {{evalRes.tierClass}}">{{evalRes.tier}}</text>
+        <text class="eval-unit">折合 {{evalRes.unitPriceText}} 万/㎡</text>
+      </view>
+      <text class="eval-line">对比 {{evalRes.sectorName}} 均价（{{evalRes.sectorPriceText}}万/㎡）：<text class="{{evalRes.diffCls}}">{{evalRes.diffText}}</text></text>
+      <text class="eval-line muted">{{evalRes.advice}}</text>
+    </view>
+
+    <view class="btn-row-2" style="margin-bottom:14rpx;">
+      <view class="action-btn primary" bindtap="onAddWatchNote">📌 记入看房本</view>
+      <view class="action-btn" bindtap="onCopyWatchNotes">📋 复制全部记录</view>
+    </view>
+
+    <view class="compare-empty" wx:if="{{watchNotes.length === 0}}">
+      暂无看房记录。看完房输入面积和报价即可留存对比（纯本地保存）。
+    </view>
+
+    <view class="watch-list" wx:else>
+      <view class="watch-item" wx:for="{{watchNotes}}" wx:key="id">
+        <view class="wi-top">
+          <text class="wi-title">[{{item.sector}}] {{item.note}}</text>
+          <text class="ci-remove" data-id="{{item.id}}" bindtap="onRemoveWatchNote">删除 ✕</text>
+        </view>
+        <view class="wi-mid">
+          <text>{{item.area}}㎡ · {{item.totalPrice}}万 ({{item.unitPriceText}}万/㎡)</text>
+          <text class="{{item.diffCls}}">{{item.diffLabel}} · {{item.tier}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Card 4: Sector Comparison -->
+  <view class="card section-card">
+    <view class="card-head">
+      <text class="card-title">⚖️ 板块横向对比 ({{compareItems.length}}/4)</text>
+      <view class="head-actions">
+        <text class="link-btn" bindtap="onFitCompare">🗺 地图聚焦</text>
+        <text class="link-btn muted" bindtap="onClearCompare">清空</text>
+      </view>
+    </view>
+
+    <view class="compare-empty" wx:if="{{compareItems.length === 0}}">
+      可在「房价地图」点击任意板块后点「+ 对比」，最多支持 4 个板块横向对比。
+    </view>
+
+    <view class="compare-list" wx:else>
+      <view class="compare-item" wx:for="{{compareItems}}" wx:key="name">
+        <view class="ci-head">
+          <view class="ci-left" data-name="{{item.name}}" bindtap="onJumpSector">
+            <text class="ci-name">📍 {{item.name}}</text>
+            <text class="ci-dist">{{item.district}}</text>
+          </view>
+          <text class="ci-remove" data-name="{{item.name}}" bindtap="onRemoveCompare">移除 ✕</text>
+        </view>
+
+        <view class="c-bar-row">
+          <text class="c-k">成交量</text>
+          <view class="c-track"><view class="c-fill blue" style="width: {{item.volPct}}%;"></view></view>
+          <text class="c-v">{{item.volume}}套</text>
+        </view>
+        <view class="c-bar-row">
+          <text class="c-k">均价</text>
+          <view class="c-track"><view class="c-fill orange" style="width: {{item.pricePct}}%;"></view></view>
+          <text class="c-v">{{item.priceText}}万</text>
+        </view>
+        <view class="c-bar-row">
+          <text class="c-k">涨跌幅</text>
+          <view class="c-track"><view class="c-fill {{item.changeClass}}" style="width: {{item.chgNorm}}%;"></view></view>
+          <text class="c-v {{item.changeClass}}">{{item.changeText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Card 5: Quadrant Scatter Plot -->
+  <view class="card section-card">
+    <view class="card-head">
+      <text class="card-title">📊 均价 × 涨跌幅 × 成交量 四象限图</text>
+      <text class="sub-tag">点击气泡定位</text>
+    </view>
+    <text class="card-sub">横轴为成交均价(万/㎡)，纵轴为近1年涨跌幅(%)，红涨绿跌</text>
+    <view class="scatter-wrap" bindtap="onScatterTap">
+      <canvas canvas-id="scatterCanvas" class="scatter-canvas"></canvas>
+    </view>
+  </view>
+
+  <!-- Card 6: Top 5 Leaderboards -->
+  <view class="card section-card">
+    <view class="card-head">
+      <text class="card-title">🏆 核心极值榜单</text>
+      <text class="sub-tag">点击跳至地图</text>
+    </view>
+
+    <view class="top-grid">
+      <view class="rank-box">
+        <text class="rank-title">📈 涨幅 Top 5</text>
+        <view class="rank-item" wx:for="{{topUp}}" wx:key="name" data-name="{{item.name}}" bindtap="onJumpSector">
+          <text class="ri-name">{{item.name}}</text>
+          <text class="ri-val up">{{item.changeText}}</text>
+        </view>
+      </view>
+
+      <view class="rank-box">
+        <text class="rank-title">📉 跌幅 Top 5</text>
+        <view class="rank-item" wx:for="{{topDown}}" wx:key="name" data-name="{{item.name}}" bindtap="onJumpSector">
+          <text class="ri-name">{{item.name}}</text>
+          <text class="ri-val down">{{item.changeText}}</text>
+        </view>
+      </view>
+
+      <view class="rank-box">
+        <text class="rank-title">💎 均价 Top 5</text>
+        <view class="rank-item" wx:for="{{topPrice}}" wx:key="name" data-name="{{item.name}}" bindtap="onJumpSector">
+          <text class="ri-name">{{item.name}}</text>
+          <text class="ri-val high">{{item.priceText}}万</text>
+        </view>
+      </view>
+
+      <view class="rank-box">
+        <text class="rank-title">🔥 成交 Top 5</text>
+        <view class="rank-item" wx:for="{{topVol}}" wx:key="name" data-name="{{item.name}}" bindtap="onJumpSector">
+          <text class="ri-name">{{item.name}}</text>
+          <text class="ri-val brand">{{item.volume}}套</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Card 7: District Summary Table -->
+  <view class="card section-card">
+    <view class="card-head">
+      <text class="card-title">🏙 各行政区板块汇总</text>
+      <text class="sub-tag">点击筛选区域</text>
+    </view>
+
+    <view class="dist-table">
+      <view class="dt-row dt-head">
+        <text class="dt-c1">行政区</text>
+        <text class="dt-c2">板块</text>
+        <text class="dt-c3">总成交</text>
+        <text class="dt-c4">加权均价</text>
+        <text class="dt-c5">均涨跌</text>
+      </view>
+      <view
+        class="dt-row"
+        wx:for="{{districtRows}}"
+        wx:key="district"
+        data-district="{{item.district}}"
+        bindtap="onDistrictRowTap"
+      >
+        <text class="dt-c1 dt-bold">{{item.district}}</text>
+        <text class="dt-c2">{{item.count}}</text>
+        <text class="dt-c3">{{item.volumeText}}</text>
+        <text class="dt-c4 dt-bold">{{item.weightedPrice}}万</text>
+        <view class="dt-c5">
+          <text class="change-pill {{item.changeClass}}">{{item.avgChangeText}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Card 8: About & Developer Info -->
+  <view class="card section-card about-card">
+    <view class="about-head">
+      <image class="about-logo" src="/assets/icon.png" mode="aspectFill"></image>
+      <view class="about-meta">
+        <text class="about-title">027查房价</text>
+        <text class="about-ver">v3.0 · 武汉40板块房价地图与刚需买房工具</text>
+      </view>
+    </view>
+
+    <view class="dev-box">
+      <view class="dev-line">
+        <text class="dl-k">开发者</text>
+        <text class="dl-v">leon</text>
+      </view>
+      <view class="dev-line">
+        <text class="dl-k">联系方式</text>
+        <view class="dl-actions">
+          <text class="dl-phone">15672248854</text>
+          <text class="dl-chip" bindtap="onCopyPhone">复制</text>
+          <text class="dl-chip primary" bindtap="onCallPhone">拨号</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="export-btn" bindtap="onCopyCsv">📋 复制 40 板块完整数据 (CSV 文本)</view>
+
+    <text class="disclaimer">
+      免责声明：本小程序内置武汉 40 个热门板块近 1 年公开历史统计数据，房贷、税费、预算反推与参考还价区间均基于数学模型估算，仅作城市数据可视化与买房测算参考，不构成任何房产买卖、贷款审批或投资建议。具体税费与利率请以武汉当地主管部门及银行最新政策为准。
+    </text>
+  </view>
+</view>

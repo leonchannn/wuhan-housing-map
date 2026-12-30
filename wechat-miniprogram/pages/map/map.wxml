@@ -1,0 +1,160 @@
+<view class="map-page {{isFullscreen ? 'is-fs' : ''}}">
+  <!-- Compact Top Control Strip (Zero native-layer occlusion) -->
+  <view class="top-panel" wx:if="{{!isFullscreen}}">
+    <view class="kpi-strip">
+      <view class="kpi-item">
+        <text class="kpi-l">总成交</text>
+        <text class="kpi-v">{{totalVolText}}<text class="kpi-u">套</text></text>
+      </view>
+      <view class="kpi-item">
+        <text class="kpi-l">加权均价</text>
+        <text class="kpi-v">{{cityPriceText}}<text class="kpi-u">万/㎡</text></text>
+      </view>
+      <view class="kpi-item">
+        <text class="kpi-l">涨 / 跌</text>
+        <text class="kpi-v"><text class="up">{{upCount}}</text> / <text class="down">{{downCount}}</text></text>
+      </view>
+    </view>
+
+    <view class="ctrl-row">
+      <view class="seg-group">
+        <view class="seg-btn {{mode === 'price' ? 'active' : ''}}" data-mode="price" bindtap="onModeTap">均价</view>
+        <view class="seg-btn {{mode === 'change' ? 'active' : ''}}" data-mode="change" bindtap="onModeTap">涨跌</view>
+        <view class="seg-btn {{mode === 'volume' ? 'active' : ''}}" data-mode="volume" bindtap="onModeTap">成交</view>
+      </view>
+
+      <view class="tool-pills">
+        <view class="pill-btn {{engine === 'native' ? 'active' : ''}}" bindtap="onToggleEngine">
+          {{engine === 'native' ? '实景地图' : '离线全景'}}
+        </view>
+        <view class="pill-btn {{showLabels ? 'active' : ''}}" bindtap="onToggleLabels">
+          {{showLabels ? '标签开' : '标签关'}}
+        </view>
+        <view class="pill-btn {{enableSatellite ? 'active' : ''}}" wx:if="{{engine === 'native'}}" bindtap="onToggleSatellite">
+          {{enableSatellite ? '卫星' : '标准'}}
+        </view>
+        <view class="pill-btn dark" bindtap="onToggleFullscreen">全屏</view>
+      </view>
+    </view>
+
+    <scroll-view class="preset-row" scroll-x="{{true}}" show-scrollbar="{{false}}">
+      <view class="preset-inner">
+        <view
+          wx:for="{{presets}}"
+          wx:key="key"
+          class="preset-chip {{activePreset === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="onPresetTap"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+    <view class="budget-banner" wx:if="{{budgetFilterNames.length > 0}}">
+      <text class="bb-text">🎯 预算筛选：已高亮 {{budgetFilterNames.length}} 个可买板块</text>
+      <text class="bb-clear" bindtap="onClearBudgetFilter">× 清除</text>
+    </view>
+  </view>
+
+  <!-- Fullscreen Compact Header -->
+  <view class="fs-topbar" wx:if="{{isFullscreen}}">
+    <view class="seg-group">
+      <view class="seg-btn {{mode === 'price' ? 'active' : ''}}" data-mode="price" bindtap="onModeTap">均价</view>
+      <view class="seg-btn {{mode === 'change' ? 'active' : ''}}" data-mode="change" bindtap="onModeTap">涨跌</view>
+      <view class="seg-btn {{mode === 'volume' ? 'active' : ''}}" data-mode="volume" bindtap="onModeTap">成交</view>
+    </view>
+    <view class="tool-pills">
+      <view class="pill-btn" bindtap="onZoomIn">＋</view>
+      <view class="pill-btn" bindtap="onZoomOut">－</view>
+      <view class="pill-btn" bindtap="onResetView">复位</view>
+      <view class="pill-btn dark" bindtap="onToggleFullscreen">退出</view>
+    </view>
+  </view>
+
+  <!-- Map Stage: Native Douyin <map> OR Offline Interactive Canvas -->
+  <view class="map-stage">
+    <map
+      wx:if="{{engine === 'native'}}"
+      id="wuhanMap"
+      class="native-map"
+      longitude="{{longitude}}"
+      latitude="{{latitude}}"
+      scale="{{scale}}"
+      markers="{{markers}}"
+      circles="{{circles}}"
+      enable-satellite="{{enableSatellite}}"
+      show-scale="{{true}}"
+      bindmarkertap="onMarkerTap"
+      bindcallouttap="onMarkerTap"
+    ></map>
+
+    <view wx:else class="offline-wrap" bindtap="onOfflineTap">
+      <canvas canvas-id="offlineMapCanvas" class="offline-canvas"></canvas>
+      <view class="offline-badge">纯离线双引擎 · 点击任意气泡定位板块</view>
+    </view>
+  </view>
+
+  <!-- Legend + Quick Zoom Bar -->
+  <view class="legend-strip">
+    <view class="legend-left">
+      <text class="legend-title">{{legendTitle}}</text>
+      <view class="legend-bar {{mode}}"></view>
+      <view class="legend-ticks">
+        <text>{{legendMin}}</text>
+        <text>{{legendMid}}</text>
+        <text>{{legendMax}}</text>
+      </view>
+    </view>
+    <view class="zoom-actions" wx:if="{{!isFullscreen && engine === 'native'}}">
+      <view class="z-btn" bindtap="onZoomIn">＋</view>
+      <view class="z-btn" bindtap="onZoomOut">－</view>
+      <view class="z-btn" bindtap="onResetView">复位</view>
+    </view>
+  </view>
+
+  <!-- Fullscreen Compact Sector Strip -->
+  <view class="fs-sector-strip" wx:if="{{isFullscreen && selectedSector}}">
+    <text class="fs-name">{{selectedSector.name}}</text>
+    <text class="fs-dist">{{selectedSector.district}}</text>
+    <text class="fs-val">{{selectedSector.priceText}}万/㎡</text>
+    <text class="fs-val {{selectedSector.changeClass}}">{{selectedSector.changeText}}</text>
+    <text class="fs-val">{{selectedSector.volume}}套</text>
+  </view>
+
+  <!-- Bottom Selected Sector Detail Card -->
+  <view class="detail-card" wx:if="{{!isFullscreen && selectedSector}}">
+    <view class="dc-head">
+      <view class="dc-left">
+        <text class="dc-name">📍 {{selectedSector.name}}</text>
+        <text class="dc-dist">{{selectedSector.district}}</text>
+      </view>
+      <view class="dc-actions">
+        <view class="mini-btn fav-btn {{isFav ? 'is-fav' : ''}}" bindtap="onToggleFavorite">
+          {{isFav ? '★ 已收藏' : '☆ 收藏'}}
+        </view>
+        <view class="mini-btn {{inCompare ? 'is-dark' : ''}}" bindtap="onToggleCompare">
+          {{inCompare ? '✓ 已对比' : '+ 对比'}}
+        </view>
+        <view class="mini-btn is-brand" bindtap="onJumpEstimate">估算总价</view>
+      </view>
+    </view>
+
+    <view class="dc-metrics">
+      <view class="dc-box">
+        <text class="dc-l">近1年成交</text>
+        <text class="dc-v">{{selectedSector.volumeText}}<text class="dc-u">套</text></text>
+        <text class="dc-s">全市第 {{selectedSector.volumeRank}}</text>
+      </view>
+      <view class="dc-box">
+        <text class="dc-l">成交均价</text>
+        <text class="dc-v">{{selectedSector.priceText}}<text class="dc-u">万</text></text>
+        <text class="dc-s">均价第 {{selectedSector.priceRank}}</text>
+      </view>
+      <view class="dc-box">
+        <text class="dc-l">近1年涨跌</text>
+        <text class="dc-v {{selectedSector.changeClass}}">{{selectedSector.changeText}}</text>
+        <text class="dc-s">涨幅第 {{selectedSector.changeRank}}</text>
+      </view>
+    </view>
+
+    <text class="dc-desc">{{selectedSector.desc}}</text>
+  </view>
+</view>
